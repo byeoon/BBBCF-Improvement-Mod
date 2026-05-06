@@ -221,9 +221,24 @@ void PaletteEditorWindow::ShowAllPaletteSelections(const std::string& windowID)
 
 void PaletteEditorWindow::ShowReloadAllPalettesButton()
 {
-	if (ImGui::Button("Reload custom palettes"))
+	if (ImGui::Button("Refresh Custom Palettes"))
 	{
 		g_interfaces.pPaletteManager->ReloadAllPalettes();
+	}
+}
+
+void PaletteEditorWindow::ShowOpenPaletteFolderButton()
+{
+	if (ImGui::Button("Open Palette Folder"))
+	{
+		TCHAR pathBuf[MAX_PATH];
+		GetModuleFileName(NULL, pathBuf, MAX_PATH);
+		std::wstring::size_type pos = std::wstring(pathBuf).find_last_of(L"\\");
+		std::wstring wFullPath = std::wstring(pathBuf).substr(0, pos);
+
+		wFullPath += L"\\BBCF_IM\\Palettes\\";
+
+		ShellExecute(NULL, L"explore", wFullPath.c_str(), NULL, NULL, SW_SHOWNORMAL);
 	}
 }
 
@@ -266,6 +281,7 @@ void PaletteEditorWindow::Draw()
 	PaletteSelection();
 	FileSelection();
 	EditingModesSelection();
+	ShowOpenPaletteFolderButton();
 	ShowPaletteBoxes();
 	ShowUndoAndRedo();
 	SavePaletteToFile();

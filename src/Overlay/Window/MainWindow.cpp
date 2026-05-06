@@ -54,9 +54,10 @@ break;
 
 void MainWindow::Draw()
 {
-	ImGui::Text("Toggle me with %s", Settings::settingsIni.togglebutton.c_str());
-	ImGui::Text("Toggle Online with %s", Settings::settingsIni.toggleOnlineButton.c_str());
-	ImGui::Text("Toggle HUD with %s", Settings::settingsIni.toggleHUDbutton.c_str());
+	ImGui::Text("General Keybinds:");
+	ImGui::Text("Main UI: %s", Settings::settingsIni.togglebutton.c_str());
+	ImGui::Text("Online UI: %s", Settings::settingsIni.toggleOnlineButton.c_str());
+	ImGui::Text("Toggle HUD: %s", Settings::settingsIni.toggleHUDbutton.c_str());
 	ImGui::Separator();
 
 	ImGui::VerticalSpacing(5);
@@ -114,7 +115,7 @@ void MainWindow::DrawUtilButtons() const
 
 void MainWindow::DrawCurrentPlayersCount() const
 {
-	ImGui::Text("Current online players:");
+	ImGui::Text("Online Players:");
 	ImGui::SameLine();
 
 	std::string currentPlayersCount = g_interfaces.pSteamApiHelper ? g_interfaces.pSteamApiHelper->GetCurrentPlayersCountString() : "<No data>";
@@ -123,13 +124,13 @@ void MainWindow::DrawCurrentPlayersCount() const
 
 void MainWindow::DrawAvatarSection() const
 {
-	if (!ImGui::CollapsingHeader("Avatar settings"))
+	if (!ImGui::CollapsingHeader("Avatar"))
 		return;
 
 	if (g_gameVals.playerAvatarAddr == NULL && g_gameVals.playerAvatarColAddr == NULL && g_gameVals.playerAvatarAcc1 == NULL && g_gameVals.playerAvatarAcc2 == NULL)
 	{
 		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("CONNECT TO NETWORK MODE FIRST");
+		ImGui::TextDisabled("Connect to Network Mode first!");
 	}
 	else
 	{
@@ -148,7 +149,7 @@ void MainWindow::DrawFrameHistorySection() const
 
 	if (!isFrameHistoryEnabledInCurrentState()) {
 		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("YOU ARE NOT IN A MATCH, IN TRAINING MODE OR REPLAY THEATER!");
+		ImGui::TextDisabled("You cannot use this right now!");
 		return;
 	}
 	if (g_interfaces.player1.IsCharDataNullPtr() || g_interfaces.player2.IsCharDataNullPtr()) {
@@ -216,7 +217,7 @@ void MainWindow::DrawFrameAdvantageSection() const
 	else if (!(*g_gameVals.pGameMode == GameMode_Training || *g_gameVals.pGameMode == GameMode_ReplayTheater))
 	{
 		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("YOU ARE NOT IN TRAINING MODE OR REPLAY THEATER!");
+		ImGui::TextDisabled("You cannot use this right now!");
 		return;
 	}
 
@@ -244,13 +245,13 @@ void MainWindow::DrawFrameAdvantageSection() const
 
 void MainWindow::DrawCustomPalettesSection() const
 {
-	if (!ImGui::CollapsingHeader("Custom palettes"))
+	if (!ImGui::CollapsingHeader("Palettes"))
 		return;
 
 	if (!isInMatch())
 	{
 		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("YOU ARE NOT IN MATCH!");
+		ImGui::TextDisabled("You are not in a match!");
 	}
 	else
 	{
@@ -273,13 +274,13 @@ void MainWindow::DrawCustomPalettesSection() const
 
 void MainWindow::DrawHitboxOverlaySection() const
 {
-	if (!ImGui::CollapsingHeader("Hitbox overlay"))
+	if (!ImGui::CollapsingHeader("Hitboxes"))
 		return;
 
 	if (!isHitboxOverlayEnabledInCurrentState())
 	{
 		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("YOU ARE NOT IN TRAINING, VERSUS, OR REPLAY!");
+		ImGui::TextDisabled("You are not in training, versus, or replay!");
 		return;
 	}
 
@@ -380,19 +381,13 @@ if (ImGui::Button("Reset"))
 
 void MainWindow::DrawGameplaySettingSection() const
 {
-	if (!ImGui::CollapsingHeader("Gameplay settings"))
+	if (!ImGui::CollapsingHeader("Gameplay"))
 		return;
 
 	if (!isInMatch() && !isOnVersusScreen() && !isOnReplayMenuScreen() && !isOnCharacterSelectionScreen())
 	{
 		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("YOU ARE NOT IN MATCH!");
-
-		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("YOU ARE NOT IN REPLAY MENU!");
-
-		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("YOU ARE NOT IN CHARACTER SELECTION!");
+		ImGui::TextDisabled("You are not in a match, replay menu, or character selection menu!");
 
 		return;
 	}
@@ -426,11 +421,11 @@ void MainWindow::DrawGameplaySettingSection() const
 	}
 }
 void MainWindow::DrawControllerSettingSection() const {
-	if (!ImGui::CollapsingHeader("Controller Settings"))
+	if (!ImGui::CollapsingHeader("Controller"))
 		return;
 	static bool controller_position_swapped = false;
 
-	if (ImGui::Checkbox("Keyboard + Controller/ Swap controller pos", &controller_position_swapped)) {
+	if (ImGui::Checkbox("Keyboard + Controller / Swap controller pos", &controller_position_swapped)) {
 		//make the battle_key_controller into a proper struck later
 		char*** battle_key_controller = (char***)(GetBbcfBaseAdress() + 0x8929c8);
 		char** menu_control_p1 = (char**)((char*)*battle_key_controller + 0x10);
@@ -458,12 +453,6 @@ void MainWindow::DrawLinkButtons() const
 	if (ImGui::Button("Enable/Disable Upload")) {
 		m_pWindowContainer->GetWindow(WindowType_ReplayDBPopup)->ToggleOpen();
 	}
-	
-	
-	ImGui::ButtonUrl("Discord", MOD_LINK_DISCORD, BTN_SIZE);
-
-	ImGui::SameLine();
-	ImGui::ButtonUrl("Forum", MOD_LINK_FORUM, BTN_SIZE);
 
 	ImGui::SameLine();
 	ImGui::ButtonUrl("GitHub", MOD_LINK_GITHUB, BTN_SIZE);
@@ -472,7 +461,7 @@ void MainWindow::DrawLinkButtons() const
 
 void MainWindow::DrawLoadedSettingsValuesSection() const
 {
-	if (!ImGui::CollapsingHeader("Loaded settings.ini values"))
+	if (!ImGui::CollapsingHeader("Settings.ini Values"))
 		return;
 
 	// Not using ImGui columns here because they are bugged if the window has always_autoresize flag. The window 
