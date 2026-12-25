@@ -1,6 +1,9 @@
 #pragma once
 #include <vector>
 
+// The slots are 0x960 bytes apart in memory and every frame takes 2 bytes
+#define MAX_SLOT_FRAMES (0x960 / 2)
+
 class PlaybackSlot
 {
 public:

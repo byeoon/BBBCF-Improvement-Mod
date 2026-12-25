@@ -103,27 +103,31 @@ void ImGui::TextAlignedHorizontalCenter(const char* text, ...)
 	va_list args;
 	va_start(args, text);
 
+	va_list args_copy;
+	va_copy(args_copy, args);
+
 	TextColoredV(COLOR_TRANSPARENT, text, args);
 	float width = GetItemRectSize().x;
 	float height = GetItemRectSize().y;
 	AlignItemHorizontalCenter(width);
 	SetCursorPosY(GetCursorPosY() - height);
 
-	TextV(text, args);
+	TextV(text, args_copy);
+	va_end(args_copy);
 	va_end(args);
 }
 
 void ImGui::TextColoredAlignedHorizontalCenter(const ImVec4 color, const char* text)
 {
 	const ImVec4 COLOR_TRANSPARENT(0.000f, 0.000f, 0.000f, 0.000f);
-	TextColored(COLOR_TRANSPARENT, text);
+	TextColored(COLOR_TRANSPARENT, "%s", text);
 
 	float width = GetItemRectSize().x;
 	float height = GetItemRectSize().y;
 	AlignItemHorizontalCenter(width);
 	SetCursorPosY(GetCursorPosY() - height);
 
-	TextColored(color, text);
+	TextColored(color, "%s", text);
 }
 
 void ImGui::AlignItemHorizontalCenter(float itemWidth)
@@ -913,9 +917,124 @@ void ImGui::ShowHelpMarker(const char* desc)
 	if (ImGui::IsItemHovered())
 	{
 		ImGui::BeginTooltip();
-		ImGui::PushTextWrapPos(450.0f);
+		ImGui::PushTextWrapPos(GetFontSize() * 30);
 		ImGui::TextUnformatted(desc);
 		ImGui::PopTextWrapPos();
 		ImGui::EndTooltip();
 	}
+}
+
+void ImGui::ApplyModStyle(float scale)
+{
+	StyleColorsDark();
+
+	ImGuiStyle& style = GetStyle();
+	style.WindowPadding = ImVec2(10, 10);
+	style.FramePadding = ImVec2(8, 4);
+	style.ItemSpacing = ImVec2(8, 6);
+	style.ItemInnerSpacing = ImVec2(6, 4);
+	style.IndentSpacing = 18;
+	style.ScrollbarSize = 14;
+	style.GrabMinSize = 12;
+	style.WindowRounding = 6;
+	style.ChildRounding = 4;
+	style.PopupRounding = 4;
+	style.FrameRounding = 4;
+	style.GrabRounding = 3;
+	style.ScrollbarRounding = 6;
+	style.WindowBorderSize = 1;
+	style.FrameBorderSize = 0;
+	style.PopupBorderSize = 1;
+	style.Alpha = 1.0f; // Only the window background is see-through, text stays fully readable
+	style.ScaleAllSizes(scale);
+	style.WindowBorderSize = 1;
+	style.PopupBorderSize = 1;
+	style.FrameBorderSize = 1; // makes unchecked checkboxes and empty fields easy to spot
+
+	const ImVec4 gold(0.93f, 0.72f, 0.33f, 1.00f);
+	const ImVec4 slate(0.23f, 0.28f, 0.40f, 1.00f);
+	const ImVec4 slateHovered(0.31f, 0.37f, 0.52f, 1.00f);
+	const ImVec4 slateActive(0.38f, 0.45f, 0.63f, 1.00f);
+
+	ImVec4* colors = style.Colors;
+	colors[ImGuiCol_Text] = ImVec4(0.93f, 0.94f, 0.96f, 1.00f);
+	colors[ImGuiCol_TextDisabled] = ImVec4(0.60f, 0.64f, 0.72f, 1.00f);
+	colors[ImGuiCol_WindowBg] = ImVec4(0.07f, 0.08f, 0.12f, 0.93f);
+	colors[ImGuiCol_ChildBg] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+	colors[ImGuiCol_PopupBg] = ImVec4(0.09f, 0.10f, 0.15f, 0.98f);
+	colors[ImGuiCol_Border] = ImVec4(0.27f, 0.31f, 0.42f, 0.70f);
+	colors[ImGuiCol_FrameBg] = ImVec4(0.17f, 0.21f, 0.30f, 1.00f);
+	colors[ImGuiCol_FrameBgHovered] = slate;
+	colors[ImGuiCol_FrameBgActive] = slateHovered;
+	colors[ImGuiCol_TitleBg] = ImVec4(0.09f, 0.11f, 0.16f, 1.00f);
+	colors[ImGuiCol_TitleBgActive] = ImVec4(0.14f, 0.17f, 0.26f, 1.00f);
+	colors[ImGuiCol_TitleBgCollapsed] = ImVec4(0.09f, 0.11f, 0.16f, 0.85f);
+	colors[ImGuiCol_MenuBarBg] = ImVec4(0.09f, 0.11f, 0.16f, 0.95f);
+	colors[ImGuiCol_ScrollbarBg] = ImVec4(0.00f, 0.00f, 0.00f, 0.20f);
+	colors[ImGuiCol_ScrollbarGrab] = slate;
+	colors[ImGuiCol_ScrollbarGrabHovered] = slateHovered;
+	colors[ImGuiCol_ScrollbarGrabActive] = slateActive;
+	colors[ImGuiCol_CheckMark] = gold;
+	colors[ImGuiCol_SliderGrab] = ImVec4(0.80f, 0.62f, 0.29f, 1.00f);
+	colors[ImGuiCol_SliderGrabActive] = gold;
+	colors[ImGuiCol_Button] = slate;
+	colors[ImGuiCol_ButtonHovered] = slateHovered;
+	colors[ImGuiCol_ButtonActive] = slateActive;
+	colors[ImGuiCol_Header] = ImVec4(0.17f, 0.21f, 0.31f, 1.00f);
+	colors[ImGuiCol_HeaderHovered] = slateHovered;
+	colors[ImGuiCol_HeaderActive] = slateActive;
+	colors[ImGuiCol_Separator] = ImVec4(0.27f, 0.31f, 0.42f, 0.70f);
+	colors[ImGuiCol_ResizeGrip] = slate;
+	colors[ImGuiCol_ResizeGripHovered] = slateHovered;
+	colors[ImGuiCol_ResizeGripActive] = gold;
+	colors[ImGuiCol_CloseButton] = slate;
+	colors[ImGuiCol_CloseButtonHovered] = ImVec4(0.75f, 0.27f, 0.27f, 1.00f);
+	colors[ImGuiCol_CloseButtonActive] = ImVec4(0.60f, 0.20f, 0.20f, 1.00f);
+	colors[ImGuiCol_PlotHistogram] = gold;
+	colors[ImGuiCol_TextSelectedBg] = ImVec4(0.93f, 0.72f, 0.33f, 0.35f);
+	colors[ImGuiCol_ModalWindowDarkening] = ImVec4(0.00f, 0.00f, 0.00f, 0.55f);
+}
+
+bool ImGui::TabButton(const char* label, bool selected, const ImVec2& size)
+{
+	const ImVec4 gold = GetStyleColorVec4(ImGuiCol_CheckMark);
+
+	if (selected)
+	{
+		PushStyleColor(ImGuiCol_Button, gold);
+		PushStyleColor(ImGuiCol_ButtonHovered, gold);
+		PushStyleColor(ImGuiCol_ButtonActive, gold);
+		PushStyleColor(ImGuiCol_Text, ImVec4(0.09f, 0.08f, 0.05f, 1.00f));
+	}
+
+	const bool pressed = Button(label, size);
+
+	if (selected)
+	{
+		PopStyleColor(4);
+	}
+
+	return pressed;
+}
+
+void ImGui::UnavailableText(const char* reason)
+{
+	PushStyleColor(ImGuiCol_Text, GetStyleColorVec4(ImGuiCol_TextDisabled));
+	// Explicit wrap position: wrapping at the window edge makes auto-resizing windows shrink
+	PushTextWrapPos(GetCursorPosX() + GetFontSize() * 19);
+	TextUnformatted(reason);
+	PopTextWrapPos();
+	PopStyleColor();
+}
+
+void ImGui::DisabledButton(const char* label, const ImVec2& size)
+{
+	const ImVec4 color = GetStyleColorVec4(ImGuiCol_FrameBg);
+
+	PushStyleColor(ImGuiCol_Button, color);
+	PushStyleColor(ImGuiCol_ButtonHovered, color);
+	PushStyleColor(ImGuiCol_ButtonActive, color);
+	PushStyleColor(ImGuiCol_Text, GetStyleColorVec4(ImGuiCol_TextDisabled));
+	Button(label, size);
+	PopStyleColor(4);
 }

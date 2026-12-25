@@ -52,30 +52,17 @@ void InitHyperMode()
 	LOG(2, "InitHyperMode\n");
 	g_imGuiLogger->Log("[system] Starting Hyper Mode <3\n");
 
-	// should be close enough to infinite
-	g_interfaces.player1.GetData()->heatMeter *= 1000;
-	g_interfaces.player2.GetData()->heatMeter *= 1000;
+	// "infiniteheat_HeatModify" blocks every heat change, so filling the gauge once keeps it full.
+	// (Multiplying doesn't work: rounds start at 0 heat)
+	g_interfaces.player1.GetData()->heatMeter = 10000;
+	g_interfaces.player2.GetData()->heatMeter = 10000;
 
 	g_interfaces.player1.GetData()->maxHP *= hyper_hp_multiplier;
 	g_interfaces.player2.GetData()->maxHP *= hyper_hp_multiplier;
 
 	g_interfaces.player1.GetData()->currentHP *= hyper_hp_multiplier;
 	g_interfaces.player2.GetData()->currentHP *= hyper_hp_multiplier;
-
-	// Change heat limits from 30,000
-	int result = HookManager::OverWriteBytes(
-		(char*)steroid_HeatModifyJmpBackAddr,
-		(char*)steroid_HeatModifyJmpBackAddr + 0x28,
-		"\x10\x27\x00\x00",
-		"xxxx",
-		"\x30\x75\x00\x00");
-
-	if (result)
-	{
-		LOG(2, "Modified steroid_HeatModify, overwritten bytes: %d\n", result);
-	}
 }
-
 
 void InitVampireMode()
 {
@@ -186,6 +173,7 @@ std::vector<GameMode_t> CreateGameModesVector()
 {
 	LOG(2, "CreateGameModesVector\n");
 
+	// The order must match the CustomGameMode enum
 	std::vector<GameMode_t> gameModes =
 	{
 		{
@@ -201,14 +189,6 @@ std::vector<GameMode_t> CreateGameModesVector()
 			"- Automatic Heat gain on low HP: +100%\n- Burst Gauge gain: +100%",
 			InitSteroidMode,
 			{ "steroid_OverdriveCharge", "steroid_HeatModify", "steroid_HealthModify" }
-		},
-		{
-			"Hyper",
-			CustomGameMode_Hyper,
-			"Improved version of steroid with infinite heat and more health<3\n"\
-			"- Infinite Heat\n- Max HP: +350% \n -Everything else from Steroid",
-			InitHyperMode,
-			{ "steroid_OverdriveCharge", "steroid_HealthModify", "infiniteheat_HeatModify"}
 		},
 		{
 			"Vampire",
@@ -263,6 +243,14 @@ std::vector<GameMode_t> CreateGameModesVector()
 			"- Heat Gauge is always full",
 			InitInfiniteHeatMode,
 			{"infiniteheat_HeatModify"}
+		},
+		{
+			"Hyper",
+			CustomGameMode_Hyper,
+			"Steroid, but more\n"\
+			"- Heat Gauge is always full\n- Max HP: +250%\n- Burst Gauge gain: +100%",
+			InitHyperMode,
+			{ "steroid_OverdriveCharge", "steroid_HealthModify", "infiniteheat_HeatModify" }
 		},
 	};
 

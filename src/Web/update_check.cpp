@@ -93,7 +93,8 @@ void StartAsyncUpdateCheck()
 
 
 void StartAsyncReplayUpload() {
-	if (!Settings::settingsIni.uploadReplayData || g_modVals.uploadReplayDataVeto) {
+	// uploadReplayData is -1 until the user has made a choice, only upload on an explicit yes
+	if (g_modVals.uploadReplayData != 1 || g_modVals.uploadReplayDataVeto) {
 		return;
 	}
 		CloseHandle(CreateThread(nullptr, 0, (LPTHREAD_START_ROUTINE)UploadReplayBinary, nullptr, 0, nullptr));

@@ -20,8 +20,11 @@ public:
 	PlaybackManager playback_manager;
 	//std::vector<char>::iterator line_edit_ptr;
 	char* line_edit_ptr=nullptr;
+	int edit_direction = 4; // numpad direction - 1, 4 is neutral
+	bool edit_buttons[4] = { false, false, false, false };
 
 protected:
+	void BeforeDraw() override;
 	void Draw() override;
 	void DrawEditLinePopup(char* line);
 	//void DrawEditLinePopup();

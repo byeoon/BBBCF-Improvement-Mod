@@ -11,7 +11,9 @@ public:
 		: IWindow(windowTitle, windowClosable, windowFlags), m_pWindowContainer(&windowContainer) {}
 	~ReplayDBPopupWindow() override = default;
 protected:
-	void Draw();
+	void BeforeDraw() override;
+	void Draw() override;
+	void SetUpload(int value);
 	WindowContainer* m_pWindowContainer = nullptr;
 };
 

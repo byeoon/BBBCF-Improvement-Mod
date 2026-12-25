@@ -31,6 +31,11 @@
 
 
 
+void ScrWindow::BeforeDraw()
+{
+	ImGui::SetNextWindowSize(ImVec2(ImGui::GetFontSize() * 42, ImGui::GetFontSize() * 42), ImGuiCond_FirstUseEver);
+}
+
 void ScrWindow::Draw()
 {
     
@@ -129,6 +134,9 @@ void ScrWindow::DrawWakeupDelayControl() {
     if (!selected_index.empty()) {
         ScrWindow::wakeup_type = selected_index[std::rand() % selected_index.size()];
     }
+    else {
+        ScrWindow::wakeup_type = 0; // nothing selected anymore
+    }
     ImGui::EndChild();
 
    // if (ImGui::Combo("##wakeup_delay", &wakeup_delay_current_item, items, IM_ARRAYSIZE(items)))
@@ -194,6 +202,9 @@ void ScrWindow::DrawGenericOptionsSection() {
     }
 }
 void ScrWindow::swap_character_coordinates() {
+    if (g_interfaces.player1.IsCharDataNullPtr() || g_interfaces.player2.IsCharDataNullPtr()) {
+        return; // the characters don't exist yet, e.g. on the character selection screen
+    }
     CharData* p1 = g_interfaces.player1.GetData();
     CharData* p2 = g_interfaces.player2.GetData();
     auto posx1 = p1->position_x;
@@ -251,6 +262,20 @@ bool find_substring_in_vector(std::vector<std::string> string_vector, std::strin
     };
     return false;
 }
+void ScrWindow::clear_registered_actions() {
+    // the registers point to the states of the loaded character, they must be cleared together with their delays
+    gap_register.clear();
+    gap_register_delays.clear();
+    wakeup_register.clear();
+    wakeup_register_delays.clear();
+    onhit_register.clear();
+    onhit_register_delays.clear();
+    throwtech_register.clear();
+    throwtech_register_delays.clear();
+    states_gap_frame_to_do_action = 0;
+    states_wakeup_frame_to_do_action = 0;
+    states_throwtech_frame_to_do_action = 0;
+}
 void ScrWindow::DrawStatesSection()
 {
     if (*g_gameVals.pGameMode == GameMode_Training) {
@@ -260,8 +285,14 @@ void ScrWindow::DrawStatesSection()
         ImGui::SameLine();
         static bool swap_character_coords_toggle = false;
         ImGui::Checkbox("Always swap coordinates", &swap_character_coords_toggle);
-        if (swap_character_coords_toggle && *g_gameVals.pFrameCount ==5) {
+        // only once, this runs several times on the same game frame if the game is frozen or runs slower than the overlay
+        static bool swapped_this_round = false;
+        if (*g_gameVals.pFrameCount != 5) {
+            swapped_this_round = false;
+        }
+        else if (swap_character_coords_toggle && !swapped_this_round) {
             ScrWindow::swap_character_coordinates();
+            swapped_this_round = true;
         }
 
 
@@ -271,11 +302,15 @@ void ScrWindow::DrawStatesSection()
     if (!ImGui::CollapsingHeader("States"))
         return;
     if (*g_gameVals.pGameMode != GameMode_Training) {
-        ImGui::Text("Only works in training mode");
+        ImGui::UnavailableText("Only available in training mode.");
         return;
     }
-    if (g_interfaces.player2.IsCharDataNullPtr()  || g_interfaces.player2.GetData()->charIndex == g_interfaces.player1.GetData()->charIndex) {
-        ImGui::TextWrapped("Something invalid, you are in training mode char select, have 2 of the same characters or some other shit i haven't figured out yet that you should tell me so i can fix");
+    if (g_interfaces.player1.IsCharDataNullPtr() || g_interfaces.player2.IsCharDataNullPtr()) {
+        ImGui::UnavailableText("The characters are not loaded yet, start the match first.");
+        return;
+    }
+    if (g_interfaces.player2.GetData()->charIndex == g_interfaces.player1.GetData()->charIndex) {
+        ImGui::UnavailableText("Mirror matches are not supported, pick a different character for player 2.");
         return;
     }
     static int selected = 0;
@@ -286,6 +321,8 @@ void ScrWindow::DrawStatesSection()
         g_interfaces.player2.SetScrStates(states);
         g_interfaces.player2.states = states;
         p2_old_char_data = (void*)g_interfaces.player2.GetData();
+        burst_action = nullptr;
+        air_burst_action = nullptr;
         for (auto& state : states) {
             if (state->name == "CmnActBurstBegin") {
                 burst_action = state;
@@ -295,25 +332,26 @@ void ScrWindow::DrawStatesSection()
             }
         }
         frame_to_burst_onhit = 0;
-        gap_register = {};
-        wakeup_register = {};
-        onhit_register = {};
+        clear_registered_actions();
         selected = 0;
     }
 
 
-    if (ImGui::Button("Force Load P2 Script")) {
+    if (ImGui::Button("Reload P2 states")) {
         char* bbcf_base_adress = GetBbcfBaseAdress();
         std::vector<scrState*> states = parse_scr(bbcf_base_adress, 2);
         g_interfaces.player2.SetScrStates(states);
         g_interfaces.player2.states = states;
-        gap_register = {};
-        wakeup_register = {};
+        clear_registered_actions();
         selected = 0;
     }
     auto states = g_interfaces.player2.states;
+    if (states.empty()) {
+        ImGui::UnavailableText("The states of player 2 couldn't be loaded.");
+        return;
+    }
     {
-        ImGui::BeginChild("left pane", ImVec2(200, 0), true);
+        ImGui::BeginChild("left pane", ImVec2(ImGui::GetFontSize() * 14, 0), true);
         for (int i = 0; i < g_interfaces.player2.states.size(); i++)
         {
             std::string label= g_interfaces.player2.states[i]->name;
@@ -534,7 +572,7 @@ void ScrWindow::DrawStatesSection()
 
                 }
             }
-            if (*g_gameVals.pFrameCount == frame_to_burst_onhit) {
+            if (*g_gameVals.pFrameCount == frame_to_burst_onhit && burst_action && air_burst_action) {
                 if (g_interfaces.player2.GetData()->position_y > 0) {
                     /*memcpy(&(g_interfaces.player2.GetData()->nextScriptLineLocationInMemory), &(air_burst_action->addr), 4);
                     g_interfaces.player2.GetData()->frameCounterCurrentSprite = g_interfaces.player2.GetData()->frameLengthCurrentSprite2;
@@ -651,14 +689,7 @@ void ScrWindow::DrawStatesSection()
                     state->replaced_state_script[0] = 0;
                 }
             }
-            gap_register = {};
-            gap_register_delays = {};
-            wakeup_register = {};
-            wakeup_register_delays = {};
-            onhit_register = {};
-            onhit_register_delays = {};
-            throwtech_register = {};
-            throwtech_register_delays = {};
+            clear_registered_actions();
         }
 
 
@@ -671,7 +702,7 @@ void ScrWindow::DrawStatesSection()
             }
             ImGui::BeginChild("wakeup_register_display", ImVec2(0, 80));
             for (auto e : wakeup_register) {
-                ImGui::Text(e->name.c_str());
+                ImGui::TextUnformatted(e->name.c_str());
             }
             ImGui::EndChild();
             ImGui::NextColumn();
@@ -683,7 +714,7 @@ void ScrWindow::DrawStatesSection()
 
             ImGui::BeginChild("gap_register_display", ImVec2(0, 80));
             for (auto e : gap_register) {
-                ImGui::Text(e->name.c_str());
+                ImGui::TextUnformatted(e->name.c_str());
             }
             ImGui::EndChild();
             ImGui::Columns(1);
@@ -928,7 +959,7 @@ std::string interpret_move(char move) {
         move_t += "+A+B+D";
         break;
     case 0x70:
-        move_t += "+A+B+D";
+        move_t += "+A+B+C";
         break;
     case 0xD0:
         move_t += "+A+C+D";
@@ -997,35 +1028,49 @@ void ScrWindow::draw_playback_slot_section(int slot) {
 
     }
     ImGui::SameLine();
-    if (ImGui::Button("Trim Playback")) {
+    if (ImGui::Button("Trim")) {
         slot_recording_frames = playback_manager.trim_playback(slot_recording_frames);
         playback_manager.load_into_slot(slot_recording_frames, slot);
         //load_trimmed_playback(slot_recording_frames, selected_slot.frame_len_slot_p, start_of_slot_inputs);
     }
 
-    ImGui::InputText("File Path", fpath, 1200);// IM_ARRAYSIZE(fpath));
-    ImGui::TextWrapped("All input files expect the .playback extension now, please add the extension to your old playback files. You can still load the files with .playback extension without writing the extension in the field.");
-    ImGui::TextWrapped("If the field isn't accepting keyboard input, try alt-tabbing out and back in, if that doesn't work copy and paste should still work(or restarting the game)");
-    if (ImGui::Button("Set as gap action")) {
+    ImGui::InputText("File name", fpath, 1200);// IM_ARRAYSIZE(fpath));
+    ImGui::SameLine();
+    ImGui::ShowHelpMarker("File name inside the \"slots\" folder. The .playback extension is added automatically, old files without it have to be renamed.\n\nIf the field doesn't accept keyboard input, try alt-tabbing out and back in. If that doesn't work, copy and paste should still work, or restart the game.");
+
+    ImGui::Text("Use this slot as:");
+    std::string assigned;
+    if (slot_gap == slot) assigned += " gap";
+    if (slot_wakeup == slot) assigned += " wakeup";
+    if (slot_onblock == slot) assigned += " on-block";
+    if (slot_onhit == slot) assigned += " on-hit";
+    if (slot_throwtech == slot) assigned += " tech";
+    ImGui::SameLine();
+    ImGui::TextDisabled(assigned.empty() ? "(not used)" : "(active:%s)", assigned.c_str());
+
+    if (ImGui::Button("Gap")) {
         slot_gap = slot;
     }
     ImGui::SameLine();
-    if (ImGui::Button("Set as wakeup action")) {
+    if (ImGui::Button("Wakeup")) {
         slot_wakeup = slot;
     }
-    if (ImGui::Button("Set as onblock action")) {
+    ImGui::SameLine();
+    if (ImGui::Button("On-block")) {
         slot_onblock = slot;
     }
 
     ImGui::SameLine();
-    if (ImGui::Button("Set as onhit action::experimental")) {
+    if (ImGui::Button("On-hit")) {
         slot_onhit = slot;
     }
+    ImGui::HoverTooltip("Experimental");
     ImGui::SameLine();
-    if (ImGui::Button("Set as tech action")) {
+    if (ImGui::Button("Tech")) {
         slot_throwtech = slot;
     }
-    if (ImGui::Button("Reset")) {
+    ImGui::SameLine();
+    if (ImGui::Button("Reset all")) {
         slot_gap = 0;
         slot_wakeup = 0;
         slot_onblock = 0;
@@ -1033,14 +1078,15 @@ void ScrWindow::draw_playback_slot_section(int slot) {
         slot_throwtech = 0;
     }
     ImGui::InputInt("Buffer frames", &slot_buffer[slot-1]);
-    ImGui::TextWrapped("Buffer frames only works currently with wakeup actions");
+    ImGui::SameLine();
+    ImGui::ShowHelpMarker("Only works with wakeup actions at the moment");
     ImGui::Separator();
     auto old_val = 0; auto frame_counter = 0;
     for (auto el : slot_recording_frames) {
         frame_counter++;
         if (old_val != el) {
             std::string move_string = interpret_move(el);
-            ImGui::Text("frame %d: %s (0x%x)", frame_counter, move_string.c_str(), el);
+            ImGui::Text("frame %d: %s (0x%x)", frame_counter, move_string.c_str(), (unsigned char)el);
             old_val = el;
         }
     }
@@ -1062,19 +1108,19 @@ void ScrWindow::DrawPlaybackSection() {
         ImGui::SameLine();
         ImGui::ShowHelpMarker("This will continuously loop the current recording slot, subject to absolute positioning.");
         ScrWindow::DrawPlaybackEditor();
-        if (ImGui::CollapsingHeader("SLOT_1")) {
+        if (ImGui::CollapsingHeader("Slot 1")) {
             draw_playback_slot_section(1);
 
         }
-        if (ImGui::CollapsingHeader("SLOT_2")) {
+        if (ImGui::CollapsingHeader("Slot 2")) {
             draw_playback_slot_section(2);
         }
         
-        if (ImGui::CollapsingHeader("SLOT_3")) {
+        if (ImGui::CollapsingHeader("Slot 3")) {
             draw_playback_slot_section(3);
         }
 
-        if (ImGui::CollapsingHeader("SLOT_4")) {
+        if (ImGui::CollapsingHeader("Slot 4")) {
             draw_playback_slot_section(4);
         }
         
@@ -1230,7 +1276,8 @@ void ScrWindow::DrawPlaybackSection() {
             static std::string prev_action;
             //static std::map<std::string, int> slot_frame_count_to_activate_map = {;
             //will run buffered for non random wakeup slot
-            if (slot_wakeup != 0 || !random_wakeup.empty()) {// && slot_buffer[slot_wakeup - 1] != 0) {
+            // random_wakeup keeps its slots when the random toggle is turned off, slot_to_run would be -1 in that case
+            if (slot_wakeup != 0 || (random_wakeup_slot_toggle && !random_wakeup.empty())) {// && slot_buffer[slot_wakeup - 1] != 0) {
                 if (prev_action != current_action) {
                     //sets the internal frame count to trigger shit
                     //int iter = 0;
@@ -1399,9 +1446,7 @@ void ScrWindow::DrawSaveStates() {
                 }
             }
             else {
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.5f, 0.5f, 0.5f, 1.0f));
-                ImGui::Button("Load snapshot");
-                ImGui::PopStyleColor();
+                ImGui::DisabledButton("Load snapshot");
 
             }
             ImGui::SameLine();
@@ -1431,12 +1476,12 @@ void ScrWindow::DrawSaveStates() {
             }
         }
         else {
-            ImGui::Text("You must be in a mode where state can be saved");
+            ImGui::UnavailableText("Available while a match is running.");
         }
 
     }
     else {
-        ImGui::Text("You cannot use this feature while searching for a ranked match");
+        ImGui::UnavailableText("Not available while searching for a ranked match.");
     }
 }
 bool compareFiles(const std::string& p1, const std::string& p2) {
@@ -1514,7 +1559,8 @@ void ScrWindow::DrawReplayTheaterSection() {
         if (ImGui::Button("Load##replay_theater")) {
             set_local_replay(local_replay_name, FNAME_SIZE_MAX);
             local_replay_loaded = true;
-            local_replay_loaded_name = local_replay_name;
+            // keep the full, zero padded buffer: set_local_replay always copies FNAME_SIZE_MAX bytes
+            local_replay_loaded_name.assign(local_replay_name, FNAME_SIZE_MAX);
         }
         ImGui::SameLine();
         ImGui::ShowHelpMarker("Loads the specified File Name. Once done you can select any replay from the list and it will play the loaded replay file.");
@@ -1857,7 +1903,7 @@ void ScrWindow::DrawReplayTakeover() {
             }
         }
         else {
-            ImGui::Text("Cannot access replay takeover outside of a replay");
+            ImGui::UnavailableText("Available while a replay is playing.");
             return;
         }
         ImGui::Text("time: %d", *g_gameVals.pMatchTimer);
@@ -1966,7 +2012,7 @@ void ScrWindow::DrawReplayTakeover() {
                 snap_apparatus_takeover->load_snapshot(0);
             }
 
-            if (ImGui::Button("FIX PLAYBACK")) {
+            if (ImGui::Button("Fix playback")) {
                 facing_left_replay_takeover = !facing_left_replay_takeover;
             }
             ImGui::SameLine();
@@ -1979,7 +2025,7 @@ void ScrWindow::DrawReplayTakeover() {
         }
     }
     else {
-        ImGui::Text("You cannot use this feature while searching for a ranked match.");
+        ImGui::UnavailableText("Not available while searching for a ranked match.");
     }
 }
 
@@ -1995,7 +2041,7 @@ void ScrWindow::DrawRoomSection() {
     if (!g_gameVals.pRoom || g_gameVals.pRoom->roomStatus == RoomStatus_Unavailable 
         || !(RoomManager::GetRoomSettingsStaticBaseAdress()))
     {
-        ImGui::TextUnformatted("Room is not available!");
+        ImGui::UnavailableText("Join a room to change its settings.");
         return;
     }
     //sets the selected value in the dropdown the actual value

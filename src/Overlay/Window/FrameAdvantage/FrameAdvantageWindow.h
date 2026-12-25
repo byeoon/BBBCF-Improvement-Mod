@@ -17,9 +17,11 @@ public:
 
 	}
 
+	void Update() override;
 
 protected:
 
+	void BeforeDraw() override;
 	void Draw() override;
 
 };

@@ -151,6 +151,11 @@ const IMPL_info_t& CharPaletteHandle::GetCurrentPalInfo() const
 void CharPaletteHandle::SetCurrentPalInfo(IMPL_info_t* pPalInfo)
 {
 	memcpy_s(&m_currentPalData.palInfo, sizeof(IMPL_info_t), pPalInfo, sizeof(IMPL_info_t));
+
+	// The info can come from a file or from another player, make sure the strings are terminated
+	m_currentPalData.palInfo.palName[IMPL_PALNAME_LENGTH - 1] = '\0';
+	m_currentPalData.palInfo.creator[IMPL_CREATOR_LENGTH - 1] = '\0';
+	m_currentPalData.palInfo.desc[IMPL_DESC_LENGTH - 1] = '\0';
 }
 
 const IMPL_data_t& CharPaletteHandle::GetCurrentPalData()

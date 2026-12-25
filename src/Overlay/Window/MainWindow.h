@@ -16,18 +16,42 @@ protected:
 	void Draw() override;
 
 private:
-	void DrawUtilButtons() const;
-	void DrawCurrentPlayersCount() const;
-	void DrawLinkButtons() const;
-	void DrawLoadedSettingsValuesSection() const;
-	void DrawCustomPalettesSection() const;
-	void DrawHitboxOverlaySection() const;
-	void DrawGameplaySettingSection() const;
-	void DrawAvatarSection() const;
-	void DrawFrameAdvantageSection() const;
-	void DrawFrameHistorySection() const;
-	void DrawControllerSettingSection() const;
+	enum Tab_
+	{
+		Tab_Match,
+		Tab_Training,
+		Tab_Online,
+		Tab_Settings,
+		Tab_COUNT
+	};
 
-	const ImVec2 BTN_SIZE = ImVec2(60, 20);
+	void DrawTabBar();
+	void DrawFooter() const;
+
+	// Match
+	void DrawGameplaySettingSection() const;
+	void DrawCustomPalettesSection() const;
+
+	// Training
+	void DrawHitboxOverlaySection() const;
+	void DrawFrameHistorySection();
+	void DrawFrameAdvantageSection() const;
+	void DrawTrainingToolsSection() const;
+
+	// Online
+	void DrawOnlineSection() const;
+	void DrawAvatarSection() const;
+	void DrawReplayUploadSection() const;
+
+	// Settings
+	void DrawGeneralSection() const;
+	void DrawControllerSettingSection() const;
+	void DrawLoadedSettingsValuesSection() const;
+	void DrawUtilButtons() const;
+
+	void SaveFrameHistorySettings();
+
 	WindowContainer* m_pWindowContainer = nullptr;
+	int m_currentTab = Tab_Match;
+	bool m_frameHistorySettingsChanged = false;
 };

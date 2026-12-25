@@ -35,6 +35,10 @@ char* PlaybackSlot::initialize_start_of_slot_inputs_p(int slot)
 }
 
 void PlaybackSlot::load_into_slot(std::vector<char> trimmed_playback) {
+	// a slot has room for a limited amount of frames, anything beyond would overwrite the next slot
+	if (trimmed_playback.size() > MAX_SLOT_FRAMES) {
+		trimmed_playback.resize(MAX_SLOT_FRAMES);
+	}
 	int frame_len_loaded_file = trimmed_playback.size();
 	memcpy(this->frame_len_slot_p, &(frame_len_loaded_file), 4);
 	int iter = 0;

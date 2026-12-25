@@ -53,7 +53,7 @@ void PaletteEditorWindow::Undo()
 		case ChangeType::Gradient:
 		{
 			GradientChange& change = m_history.gradientChanges[entry.changeIdx];
-			memcpy(m_paletteEditorArray, &change.oldColors[0], change.oldColors.size() * sizeof(Color));
+			memcpy(m_paletteEditorArray + change.start * sizeof(Color), &change.oldColors[0], change.oldColors.size() * sizeof(Color));
 			break;
 		}
 
@@ -80,7 +80,7 @@ void PaletteEditorWindow::Redo()
 		case ChangeType::Gradient:
 		{
 			GradientChange& change = m_history.gradientChanges[entry.changeIdx];
-			memcpy(m_paletteEditorArray, &change.newColors[0], change.newColors.size() * sizeof(Color));
+			memcpy(m_paletteEditorArray + change.start * sizeof(Color), &change.newColors[0], change.newColors.size() * sizeof(Color));
 			break;
 		}
 
@@ -177,8 +177,8 @@ void PaletteEditorWindow::ShowAllPaletteSelections(const std::string& windowID)
 		return;
 	}
 
-	const char* p1BtnText = " Player1 ";
-	const char* p2BtnText = " Player2 ";
+	const char* p1BtnText = " Player 1 ";
+	const char* p2BtnText = " Player 2 ";
 	const std::string p1PopupID = "select1-1" + windowID;
 	const std::string p2PopupID = "select2-1" + windowID;
 
@@ -221,15 +221,16 @@ void PaletteEditorWindow::ShowAllPaletteSelections(const std::string& windowID)
 
 void PaletteEditorWindow::ShowReloadAllPalettesButton()
 {
-	if (ImGui::Button("Refresh Custom Palettes"))
+	if (ImGui::Button("Reload"))
 	{
 		g_interfaces.pPaletteManager->ReloadAllPalettes();
 	}
+	ImGui::HoverTooltip("Reload the custom palettes from the palette folder");
 }
 
 void PaletteEditorWindow::ShowOpenPaletteFolderButton()
 {
-	if (ImGui::Button("Open Palette Folder"))
+	if (ImGui::Button("Open folder"))
 	{
 		TCHAR pathBuf[MAX_PATH];
 		GetModuleFileName(NULL, pathBuf, MAX_PATH);
@@ -267,6 +268,11 @@ void PaletteEditorWindow::OnMatchInit()
 	CopyPalFileToEditorArray(m_selectedFile, *m_selectedCharPalHandle);
 }
 
+void PaletteEditorWindow::BeforeDraw()
+{
+	ImGui::SetNextWindowSize(ImVec2(ImGui::GetFontSize() * 33, ImGui::GetFontSize() * 46), ImGuiCond_FirstUseEver);
+}
+
 void PaletteEditorWindow::Draw()
 {
 	if (!isPaletteEditingEnabledInCurrentState() || HasNullPointer())
@@ -281,7 +287,6 @@ void PaletteEditorWindow::Draw()
 	PaletteSelection();
 	FileSelection();
 	EditingModesSelection();
-	ShowOpenPaletteFolderButton();
 	ShowPaletteBoxes();
 	ShowUndoAndRedo();
 	SavePaletteToFile();
@@ -312,7 +317,7 @@ void PaletteEditorWindow::CharacterSelection()
 	}
 
 	ImGui::SameLine();
-	ImGui::Text(m_selectedCharName);
+	ImGui::TextUnformatted(m_selectedCharName);
 
 	if (ImGui::BeginPopup("select_char_pal"))
 	{
@@ -351,7 +356,7 @@ void PaletteEditorWindow::PaletteSelection()
 	}
 
 	ImGui::SameLine();
-	ImGui::Text(m_customPaletteVector[m_selectedCharIndex][m_selectedPalIndex].palInfo.palName);
+	ImGui::TextUnformatted(m_customPaletteVector[m_selectedCharIndex][m_selectedPalIndex].palInfo.palName);
 
 	ShowPaletteSelectPopup(*m_selectedCharPalHandle, m_selectedCharIndex, "select_custom_pal");
 }
@@ -366,7 +371,7 @@ void PaletteEditorWindow::FileSelection()
 	}
 
 	ImGui::SameLine();
-	ImGui::Text(palFileNames[m_selectedFile]);
+	ImGui::TextUnformatted(palFileNames[m_selectedFile]);
 
 	if (ImGui::BeginPopup("select_file_pal"))
 	{
@@ -424,6 +429,9 @@ void PaletteEditorWindow::EditingModesSelection()
 	{
 		ImGui::OpenPopup("gradient");
 	}
+
+	ImGui::SameLine();
+	ShowOpenPaletteFolderButton();
 
 	ShowGradientPopup();
 
@@ -512,7 +520,7 @@ void PaletteEditorWindow::ShowUndoAndRedo()
 
 	if (m_history.cursor == 0)
 	{
-		ImGui::Text("Undo");
+		ImGui::DisabledButton("Undo");
 	}
 	else if (ImGui::Button("Undo"))
 	{
@@ -524,7 +532,7 @@ void PaletteEditorWindow::ShowUndoAndRedo()
 
 	if (m_history.cursor >= m_history.entries.size())
 	{
-		ImGui::Text("Redo");
+		ImGui::DisabledButton("Redo");
 	}
 	else if (ImGui::Button("Redo"))
 	{
@@ -568,24 +576,24 @@ void PaletteEditorWindow::SavePaletteToFile()
 	ImGui::Spacing();
 
 	ImGui::Text("Palette name:");
-	ImGui::PushItemWidth(250);
+	ImGui::PushItemWidth(ImGui::GetFontSize() * 18);
 	ImGui::InputText("##palName", palNameBuf, IMPL_PALNAME_LENGTH, ImGuiInputTextFlags_CallbackCharFilter, TextFilters::FilterAllowedChars);
 	ImGui::PopItemWidth();
 
 	ImGui::Text("Creator (optional):");
-	ImGui::PushItemWidth(250);
+	ImGui::PushItemWidth(ImGui::GetFontSize() * 18);
 	ImGui::InputText("##palcreator", palCreatorBuf, IMPL_CREATOR_LENGTH, ImGuiInputTextFlags_CallbackCharFilter, TextFilters::FilterAllowedChars);
 	ImGui::PopItemWidth();
 
 	ImGui::Text("Palette description (optional):");
-	ImGui::PushItemWidth(250);
+	ImGui::PushItemWidth(ImGui::GetFontSize() * 18);
 	ImGui::InputText("##palDesc", palDescBuf, IMPL_DESC_LENGTH, ImGuiInputTextFlags_CallbackCharFilter, TextFilters::FilterAllowedChars);
 	ImGui::PopItemWidth();
 
 	ImGui::Spacing();
 
-	bool pressed = ImGui::Button("Save palette", ImVec2(125, 25));
-	ImGui::Text(message);
+	bool pressed = ImGui::Button("Save palette");
+	ImGui::TextUnformatted(message);
 
 	static bool show_overwrite_popup = false;
 
@@ -595,7 +603,7 @@ void PaletteEditorWindow::SavePaletteToFile()
 	if (strncmp(palNameBuf, "", IMPL_PALNAME_LENGTH) == 0)
 	{
 		std::string errorMsg = "Error, no filename given";
-		memcpy_s(message, sizeof(message), errorMsg.c_str(), errorMsg.length());
+		memcpy_s(message, sizeof(message), errorMsg.c_str(), errorMsg.length() + 1);
 		g_imGuiLogger->Log("[error] Could not save custom palette, no filename was given\n");
 		return;
 	}
@@ -603,7 +611,7 @@ void PaletteEditorWindow::SavePaletteToFile()
 	if (strncmp(palNameBuf, "Default", IMPL_PALNAME_LENGTH) == 0 || strncmp(palNameBuf, "Random", IMPL_PALNAME_LENGTH) == 0)
 	{
 		std::string errorMsg = "Error, not a valid filename";
-		memcpy_s(message, sizeof(message), errorMsg.c_str(), errorMsg.length());
+		memcpy_s(message, sizeof(message), errorMsg.c_str(), errorMsg.length() + 1);
 		g_imGuiLogger->Log("[error] Could not save custom palette: not a valid filename\n");
 		return;
 	}
@@ -791,7 +799,7 @@ void PaletteEditorWindow::ShowPaletteSelectPopup(CharPaletteHandle& charPalHandl
 	static int hoveredPalIndex = 0;
 	bool pressed = false;
 	int onlinePalsStartIndex = g_interfaces.pPaletteManager->GetOnlinePalsStartIndex(charIndex);
-	ImGui::SetNextWindowSizeConstraints(ImVec2(-1.0f, 25.0f), ImVec2(-1.0f, 300.0f));
+	ImGui::SetNextWindowSizeConstraints(ImVec2(-1.0f, 25.0f), ImVec2(-1.0f, ImGui::GetFontSize() * 22));
 
 	if (ImGui::BeginPopup(popupID))
 	{
@@ -860,7 +868,7 @@ void PaletteEditorWindow::ShowHoveredPaletteInfoToolTip(const IMPL_info_t& palIn
 	if (creatorLen || descLen || isOnlinePal || hasBloom)
 	{
 		ImGui::BeginTooltip();
-		ImGui::PushTextWrapPos(300.0f);
+		ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22);
 
 		if (isOnlinePal)
 			ImGui::TextColored(COLOR_ONLINE, "ONLINE PALETTE");
@@ -959,7 +967,8 @@ void PaletteEditorWindow::UpdateHighlightArray(int selectedBoxIndex)
 {
 	static int previousSelectedBoxIndex = 0;
 
-	if (previousSelectedBoxIndex == selectedBoxIndex)
+	// The second check is for when highlight mode was just turned on again: the array has been cleared then
+	if (previousSelectedBoxIndex == selectedBoxIndex && ((int*)m_highlightArray)[selectedBoxIndex] == COLOR_WHITE)
 		return;
 
 	// Set previously pressed box back to black
@@ -1034,8 +1043,6 @@ void PaletteEditorWindow::GenerateGradient(int idx1, int idx2, int color1, int c
 	idx1 -= 1;
 	idx2 -= 1;
 
-
-
 	int steps = idx2 - idx1;
 	if (steps < 1)
 	{
@@ -1045,9 +1052,9 @@ void PaletteEditorWindow::GenerateGradient(int idx1, int idx2, int color1, int c
 	size_t size = steps + 1;
 	GradientChange change;
 	change.start = idx1;
-	change.oldColors.resize(size + 1);
+	change.oldColors.resize(size);
 	change.newColors.resize(size);
-	memcpy(change.oldColors.data(), m_paletteEditorArray + idx1, size * sizeof(Color));
+	memcpy(change.oldColors.data(), m_paletteEditorArray + idx1 * sizeof(Color), size * sizeof(Color));
 
 	float frac = 1.0 / (float)(idx2 - idx1);
 
@@ -1073,7 +1080,7 @@ void PaletteEditorWindow::GenerateGradient(int idx1, int idx2, int color1, int c
 		((int*)m_paletteEditorArray)[idx1 + i] = color ^ ((int*)m_paletteEditorArray)[idx1 + i] & a;
 	}
 
-	memcpy(change.newColors.data(), m_paletteEditorArray + idx1, size * sizeof(Color));
+	memcpy(change.newColors.data(), m_paletteEditorArray + idx1 * sizeof(Color), size * sizeof(Color));
 	RecordGradientChange(change);
 
 	g_interfaces.pPaletteManager->ReplacePaletteFile(m_paletteEditorArray, m_selectedFile, *m_selectedCharPalHandle);

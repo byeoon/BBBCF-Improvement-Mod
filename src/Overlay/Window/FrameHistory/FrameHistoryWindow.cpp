@@ -145,11 +145,12 @@ void FrameHistoryWindow::Draw() {
 		StatePairQueue& queue = history.read();
 		int frame_idx = 0;
 
-		ImGui::Text("Player 1:");
+		ImGui::Text("Player 1");
 		// Rows starting point. Be careful where you place this
 		ImVec2 cursor_p = ImGui::GetCursorScreenPos();
 
-		float text_vertical_spacing = 20.;
+		// distance between the rows of both players, has room for the "Player 2" label at any font size
+		float text_vertical_spacing = ImGui::GetTextLineHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y - spacing;
 		const int rows = 2 * 2;
 
 
@@ -158,7 +159,7 @@ void FrameHistoryWindow::Draw() {
 
 		// Reclaim space after player 1 rows so Player 2 appears below
 		ImGui::Dummy(ImVec2(0, (height + spacing) * ((rows >> 1) - 1) + height));
-		ImGui::Text("Player 2:");
+		ImGui::Text("Player 2");
 		for (StatePairQueue::reverse_iterator elem = queue.rbegin(); elem != queue.rend(); ++elem) {
 			PlayerFrameState p1state = elem->front();
 			PlayerFrameState p2state = elem->back();

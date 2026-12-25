@@ -9,8 +9,9 @@
 #include "Core/Settings.h"
 #include "Core/info.h"
 #include "Core/interfaces.h"
-#include "Game/gamestates.h"
 #include "Core/utils.h"
+#include "Game/characters.h"
+#include "Game/gamestates.h"
 #include "Overlay/imgui_utils.h"
 #include "Overlay/Widget/ActiveGameModeWidget.h"
 #include "Overlay/Widget/GameModeSelectWidget.h"
@@ -34,372 +35,95 @@ MainWindow::MainWindow(const std::string& windowTitle, bool windowClosable, Wind
 
 void MainWindow::BeforeDraw()
 {
-	ImGui::SetWindowPos(m_windowTitle.c_str(), ImVec2(12, 20), ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowPos(ImVec2(12, 20), ImGuiCond_FirstUseEver);
 
-	ImVec2 windowSizeConstraints;
-	switch (Settings::settingsIni.menusize)
-	{
-		case 1:
-			windowSizeConstraints = ImVec2(250, 190);
-			break;
-		case 3:
-windowSizeConstraints = ImVec2(400, 230);
-break;
-		default:
-			windowSizeConstraints = ImVec2(330, 230);
-	}
-
-	ImGui::SetNextWindowSizeConstraints(windowSizeConstraints, ImVec2(1000, 1000));
+	// Relative to the font, so that every menu size works
+	const float minWidth = ImGui::GetFontSize() * 23;
+	ImGui::SetNextWindowSizeConstraints(ImVec2(minWidth, 0), ImVec2(FLT_MAX, FLT_MAX));
 }
 
 void MainWindow::Draw()
 {
-	ImGui::Text("General Keybinds:");
-	ImGui::Text("Main UI: %s", Settings::settingsIni.togglebutton.c_str());
-	ImGui::Text("Online UI: %s", Settings::settingsIni.toggleOnlineButton.c_str());
-	ImGui::Text("Toggle HUD: %s", Settings::settingsIni.toggleHUDbutton.c_str());
+	DrawTabBar();
 	ImGui::Separator();
 
-	ImGui::VerticalSpacing(5);
-
-	ImGui::AlignTextToFramePadding();
-	ImGui::TextUnformatted("P$"); ImGui::SameLine();
-	if (g_gameVals.pGameMoney)
+	switch (m_currentTab)
 	{
-		ImGui::InputInt("##P$", *&g_gameVals.pGameMoney);
+	case Tab_Match:
+		DrawGameplaySettingSection();
+		DrawCustomPalettesSection();
+		break;
+
+	case Tab_Training:
+		DrawHitboxOverlaySection();
+		DrawFrameHistorySection();
+		DrawFrameAdvantageSection();
+		DrawTrainingToolsSection();
+		break;
+
+	case Tab_Online:
+		DrawOnlineSection();
+		DrawAvatarSection();
+		DrawReplayUploadSection();
+		break;
+
+	case Tab_Settings:
+		DrawGeneralSection();
+		DrawControllerSettingSection();
+		DrawLoadedSettingsValuesSection();
+		DrawUtilButtons();
+		break;
 	}
 
-	ImGui::VerticalSpacing(5);
+	SaveFrameHistorySettings();
 
-	if (ImGui::Button("Online", BTN_SIZE))
-	{
-		m_pWindowContainer->GetWindow(WindowType_Room)->ToggleOpen();
-	}
-
-	ImGui::VerticalSpacing(5);
-
-	DrawGameplaySettingSection();
-	DrawCustomPalettesSection();
-	DrawHitboxOverlaySection();
-	DrawFrameHistorySection();
-	DrawFrameAdvantageSection();
-	DrawAvatarSection();
-	DrawControllerSettingSection();
-	DrawLoadedSettingsValuesSection();
-	DrawUtilButtons();
-
-	ImGui::VerticalSpacing(5);
-
-	DrawCurrentPlayersCount();
-	DrawLinkButtons();
+	ImGui::Separator();
+	DrawFooter();
 }
 
-void MainWindow::DrawUtilButtons() const
+void MainWindow::DrawTabBar()
 {
-#ifdef _DEBUG
-	if (ImGui::Button("DEBUG", BTN_SIZE))
-	{
-		m_pWindowContainer->GetWindow(WindowType_Debug)->ToggleOpen();
-	}
-#endif
+	static const char* const tabNames[Tab_COUNT] = { "Match", "Training", "Online", "Settings" };
 
-	if (ImGui::Button("Log", BTN_SIZE))
-	{
-		m_pWindowContainer->GetWindow(WindowType_Log)->ToggleOpen();
-	}
-	if (ImGui::Button("States", BTN_SIZE))
-	{
-		m_pWindowContainer->GetWindow(WindowType_Scr)->ToggleOpen();
-	}
-}
+	const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+	const float labelWidth = ImGui::CalcTextSize("Settings").x + ImGui::GetStyle().FramePadding.x * 2;
+	const float evenWidth = (ImGui::GetFontSize() * 23 - ImGui::GetStyle().WindowPadding.x * 2 - spacing * (Tab_COUNT - 1)) / Tab_COUNT;
+	const float width = labelWidth > evenWidth ? labelWidth : evenWidth;
 
-void MainWindow::DrawCurrentPlayersCount() const
-{
-	ImGui::Text("Online Players:");
-	ImGui::SameLine();
-
-	std::string currentPlayersCount = g_interfaces.pSteamApiHelper ? g_interfaces.pSteamApiHelper->GetCurrentPlayersCountString() : "<No data>";
-	ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.0f, 1.0f), "%s", currentPlayersCount.c_str());
-}
-
-void MainWindow::DrawAvatarSection() const
-{
-	if (!ImGui::CollapsingHeader("Avatar"))
-		return;
-
-	if (g_gameVals.playerAvatarAddr == NULL && g_gameVals.playerAvatarColAddr == NULL && g_gameVals.playerAvatarAcc1 == NULL && g_gameVals.playerAvatarAcc2 == NULL)
+	for (int i = 0; i < Tab_COUNT; i++)
 	{
-		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("Connect to Network Mode first!");
-	}
-	else
-	{
-		ImGui::HorizontalSpacing(); ImGui::SliderInt("Avatar", g_gameVals.playerAvatarAddr, 0, 0x2F);
-		ImGui::HorizontalSpacing(); ImGui::SliderInt("Color", g_gameVals.playerAvatarColAddr, 0, 0x3);
-		ImGui::HorizontalSpacing(); ImGui::SliderByte("Accessory 1", g_gameVals.playerAvatarAcc1, 0, 0xCF);
-		ImGui::HorizontalSpacing(); ImGui::SliderByte("Accessory 2", g_gameVals.playerAvatarAcc2, 0, 0xCF);
+		if (i > 0)
+			ImGui::SameLine(0, spacing);
+
+		if (ImGui::TabButton(tabNames[i], m_currentTab == i, ImVec2(width, 0)))
+			m_currentTab = i;
 	}
 }
 
-
-void MainWindow::DrawFrameHistorySection() const
+void MainWindow::DrawFooter() const
 {
-	if (!ImGui::CollapsingHeader("FrameHistory"))
-		return;
-
-	if (!isFrameHistoryEnabledInCurrentState()) {
-		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("You cannot use this right now!");
-		return;
-	}
-	if (g_interfaces.player1.IsCharDataNullPtr() || g_interfaces.player2.IsCharDataNullPtr()) {
-		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("THERE WAS AN ERROR LOADING ONE/BOTH OF THE CHARACTERS");
-		return; 
-	}
-	//if (g_interfaces.player1.GetData()->charIndex == g_interfaces.player2.GetData()->charIndex) {
-	//	ImGui::HorizontalSpacing();
-	//	ImGui::TextDisabled("THIS FEATURE CURRENTLY DOES NOT SUPPORT MIRRORS! IF IT ISN'T A MIRROR THERE WAS AN ERROR LOADING ONE OF THE CHARACTERS");
-	//	return;
-	//}
-	static bool isOpen = false;
-
-	FrameHistoryWindow* frameHistWin = m_pWindowContainer->GetWindow<FrameHistoryWindow>(WindowType_FrameHistory);
-
-
-	ImGui::HorizontalSpacing();
-	ImGui::Checkbox("Enable##framehistory_section", &isOpen);
-	ImGui::SameLine();
-	ImGui::ShowHelpMarker("For each non-idle frame, display a column of rectangles with info about it. \r\n \r\nFor each player : \r\n = The first row displays player state. \r\n - Startup->green \r\n - Active->red \r\n - Recovery->blue \r\n - Blockstun->yellow \r\n - Hitstun->purple \r\n - Hard landing recovery->blush \r\n - Special: hard to classify states(e.g.dashes)->Aquamarine \r\n\r\n = Second row is for invul/armor. The position of the line segments indicates the attributes, and its color if invul or armor: \r\n - Invul->white \r\n - Armor->brown \r\n - H->top segment \r\n - B->middle segment \r\n - F->bottom segment \r\n - T->left segment \r\n - P->right segment \r\n");
-	if (isOpen)
-	{
-		frameHistWin->Open();
-	}
-	else
-	{
-		frameHistWin->Close();
-	}
-		
-	ImGui::HorizontalSpacing();
-	ImGui::Checkbox("Auto Reset##Reset after each idle frame", &frameHistWin->resetting);
-	ImGui::SameLine();
-	ImGui::ShowHelpMarker("block auto-reset on an idle frame: Do not overwrite automatically after an idle frame.");
-
-	ImGui::HorizontalSpacing();
-	if (ImGui::SliderFloat("Box width", &frameHistWin->width, 1., 100.)) {
-		Settings::changeSetting("FrameHistoryWidth", std::to_string(frameHistWin->width));
-	}
-	ImGui::HorizontalSpacing();
-	if (ImGui::SliderFloat("Box height", &frameHistWin->height, 1., 100.)) {
-		Settings::changeSetting("FrameHistoryHeight", std::to_string(frameHistWin->height));
-	}
-	ImGui::HorizontalSpacing();
-	if (ImGui::SliderFloat("spacing", &frameHistWin->spacing, 1., 100.)) {
-		Settings::changeSetting("FrameHistorySpacing", std::to_string(frameHistWin->spacing));
-	};
-
-	
-}
-
-
-
-void MainWindow::DrawFrameAdvantageSection() const
-{
-	if (!ImGui::CollapsingHeader("Framedata"))
-		return;
-
-	if (!isInMatch())
-	{
-		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("YOU ARE NOT IN MATCH!");
-		return;
-	}
-	else if (!(*g_gameVals.pGameMode == GameMode_Training || *g_gameVals.pGameMode == GameMode_ReplayTheater))
-	{
-		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("You cannot use this right now!");
-		return;
-	}
-
-	if (!g_gameVals.pEntityList)
-		return;
-
-	static bool isFrameAdvantageOpen = false;
-	ImGui::HorizontalSpacing();
-	ImGui::Checkbox("Enable##framedata_section", &isFrameAdvantageOpen);
-	//ImGui::Checkbox("Enable##framedata_section", &isFrameAdvantageOpen);
-	ImGui::HorizontalSpacing();
-	ImGui::Checkbox("Advantage on stagger hit", &idleActionToggles.ukemiStaggerHit);
-
-	if (isFrameAdvantageOpen)
-	{
-		m_pWindowContainer->GetWindow(WindowType_FrameAdvantage)->Open();
-		
-	}
-	else
-	{
-		m_pWindowContainer->GetWindow(WindowType_FrameAdvantage)->Close();
-		//frameAdvWin->Close();
-	}
-}
-
-void MainWindow::DrawCustomPalettesSection() const
-{
-	if (!ImGui::CollapsingHeader("Palettes"))
-		return;
-
-	if (!isInMatch())
-	{
-		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("You are not in a match!");
-	}
-	else
-	{
-		ImGui::HorizontalSpacing();
-		m_pWindowContainer->GetWindow<PaletteEditorWindow>(WindowType_PaletteEditor)->ShowAllPaletteSelections("Main");
-	}
-
-	ImGui::VerticalSpacing(15);
-	ImGui::HorizontalSpacing();
-	m_pWindowContainer->GetWindow<PaletteEditorWindow>(WindowType_PaletteEditor)->ShowReloadAllPalettesButton();
-
-	if (isPaletteEditingEnabledInCurrentState())
-	{
-		ImGui::HorizontalSpacing();
-
-		if (ImGui::Button("Palette editor"))
-			m_pWindowContainer->GetWindow(WindowType_PaletteEditor)->ToggleOpen();
-	}
-}
-
-void MainWindow::DrawHitboxOverlaySection() const
-{
-	if (!ImGui::CollapsingHeader("Hitboxes"))
-		return;
-
-	if (!isHitboxOverlayEnabledInCurrentState())
-	{
-		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("You are not in training, versus, or replay!");
-		return;
-	}
-
-	static bool isOpen = false;
-
-	ImGui::HorizontalSpacing();
-	if (ImGui::Checkbox("Enable##hitbox_overlay_section", &isOpen))
-	{
-		if (isOpen)
-		{
-			m_pWindowContainer->GetWindow(WindowType_HitboxOverlay)->Open();
-		}
-		else
-		{
-			g_gameVals.isFrameFrozen = false;
-			m_pWindowContainer->GetWindow(WindowType_HitboxOverlay)->Close();
-		}
-	}
-
-	if (isOpen)
-	{
-		ImGui::VerticalSpacing(10);
-
-		if (!g_interfaces.player1.IsCharDataNullPtr() && !g_interfaces.player2.IsCharDataNullPtr())
-		{
-			ImGui::HorizontalSpacing();
-			ImGui::Checkbox("Player1", &m_pWindowContainer->GetWindow<HitboxOverlay>(WindowType_HitboxOverlay)->drawCharacterHitbox[0]);
-			ImGui::HoverTooltip(getCharacterNameByIndexA(g_interfaces.player1.GetData()->charIndex).c_str());
-			ImGui::SameLine(); ImGui::HorizontalSpacing();
-			ImGui::TextUnformatted(g_interfaces.player1.GetData()->currentAction);
-
-			ImGui::HorizontalSpacing();
-			ImGui::Checkbox("Player2", &m_pWindowContainer->GetWindow<HitboxOverlay>(WindowType_HitboxOverlay)->drawCharacterHitbox[1]);
-			ImGui::HoverTooltip(getCharacterNameByIndexA(g_interfaces.player2.GetData()->charIndex).c_str());
-			ImGui::SameLine(); ImGui::HorizontalSpacing();
-			ImGui::TextUnformatted(g_interfaces.player2.GetData()->currentAction);
-		}
-
-		ImGui::VerticalSpacing(10);
-
-		ImGui::HorizontalSpacing();
-		m_pWindowContainer->GetWindow<HitboxOverlay>(WindowType_HitboxOverlay)->DrawRectThicknessSlider();
-
-		ImGui::HorizontalSpacing();
-		m_pWindowContainer->GetWindow<HitboxOverlay>(WindowType_HitboxOverlay)->DrawRectFillTransparencySlider();
-
-		ImGui::HorizontalSpacing();
-		ImGui::Checkbox("Draw hitbox/hurtbox",
-			&m_pWindowContainer->GetWindow<HitboxOverlay>(WindowType_HitboxOverlay)->drawHitboxHurtbox);
-		ImGui::HorizontalSpacing();
-		ImGui::Checkbox("Draw origin",
-			&m_pWindowContainer->GetWindow<HitboxOverlay>(WindowType_HitboxOverlay)->drawOriginLine);
-		ImGui::SameLine();
-		ImGui::ShowHelpMarker("The point in space where your character resides. \nImportant!: This is a single point, the render is composed of two lines to facilitate viewing, the actual point is where the two lines touch.");
-		ImGui::HorizontalSpacing();
-		ImGui::Checkbox("Draw collision",
-			&m_pWindowContainer->GetWindow<HitboxOverlay>(WindowType_HitboxOverlay)->drawCollisionBoxes);
-		ImGui::SameLine();
-		ImGui::ShowHelpMarker("Defines collision between objects/characters. Also used for throw range checks.");
-		ImGui::HorizontalSpacing();
-		ImGui::Checkbox("Draw throw/range boxes",
-			&m_pWindowContainer->GetWindow<HitboxOverlay>(WindowType_HitboxOverlay)->drawRangeCheckBoxes);
-		ImGui::SameLine();
-		ImGui::ShowHelpMarker("Throw Range Box(yellow): All throws require the throw range check. In order to pass this check the throw range box must overlap target's  collision box.\n\nMove Range Box(green): All throws and some moves require the move range check. In order to pass this check the move range box must overlap the target's origin point.\n\n\n\nHow do throws connect?\n\nIn order for a throw to connect you must have satisfy the following conditions:\n1: Both players must be on the ground or in the air. This is decided by their origin position, not sprite.\n2: You must pass the move range check.\n3: You must pass the throw range check.\n4: The hitbox of the throw must overlap the hurtbox of the target.\n5: The target must not be throw immune.\n");
-		ImGui::VerticalSpacing();
-
-		ImGui::HorizontalSpacing();
-		ImGui::Checkbox("Freeze frame:", &g_gameVals.isFrameFrozen);
-		if (ImGui::IsKeyPressed(g_modVals.freeze_frame_keycode))
-			g_gameVals.isFrameFrozen ^= 1;
-
-		if (g_gameVals.pFrameCount)
-		{
-			ImGui::SameLine();
-ImGui::Text("%d", *g_gameVals.pFrameCount);
-ImGui::SameLine();
-if (ImGui::Button("Reset"))
-{
-	*g_gameVals.pFrameCount = 0;
-	g_gameVals.framesToReach = 0;
-}
-		}
-
-		if (g_gameVals.isFrameFrozen)
-		{
-			static int framesToStep = 1;
-			ImGui::HorizontalSpacing();
-			if (ImGui::Button("Step frames") || ImGui::IsKeyPressed(g_modVals.step_frames_keycode))
-			{
-				g_gameVals.framesToReach = *g_gameVals.pFrameCount + framesToStep;
-			}
-
-			ImGui::SameLine();
-			ImGui::SliderInt("", &framesToStep, 1, 60);
-		}
-	}
+	ImGui::TextDisabled("%s menu   %s online   %s HUD",
+		Settings::settingsIni.togglebutton.c_str(),
+		Settings::settingsIni.toggleOnlineButton.c_str(),
+		Settings::settingsIni.toggleHUDbutton.c_str());
 }
 
 void MainWindow::DrawGameplaySettingSection() const
 {
-	if (!ImGui::CollapsingHeader("Gameplay"))
+	if (!ImGui::CollapsingHeader("Gameplay", ImGuiTreeNodeFlags_DefaultOpen))
 		return;
 
 	if (!isInMatch() && !isOnVersusScreen() && !isOnReplayMenuScreen() && !isOnCharacterSelectionScreen())
 	{
-		ImGui::HorizontalSpacing();
-		ImGui::TextDisabled("You are not in a match, replay menu, or character selection menu!");
-
+		ImGui::UnavailableText("Available in a match, on the character selection screen and in the replay menu.");
 		return;
 	}
 
 	if (isStageSelectorEnabledInCurrentState())
 	{
-		ImGui::HorizontalSpacing();
 		StageSelectWidget();
-		ImGui::VerticalSpacing(10);
 	}
 
-	ImGui::HorizontalSpacing();
 	ActiveGameModeWidget();
 
 	if (isGameModeSelectorEnabledInCurrentState())
@@ -408,24 +132,328 @@ void MainWindow::DrawGameplaySettingSection() const
 
 		if (!isThisPlayerSpectator)
 		{
-			ImGui::HorizontalSpacing();
 			GameModeSelectWidget();
 		}
 	}
 
-	if (isInMatch())
+	if (isInMatch() && g_gameVals.pIsHUDHidden)
 	{
-		ImGui::VerticalSpacing(10);
-		ImGui::HorizontalSpacing();
-		ImGui::Checkbox("Hide HUD", (bool*)g_gameVals.pIsHUDHidden);
+		// It's a bitfield, only touch the lowest bit
+		bool isHudHidden = (*g_gameVals.pIsHUDHidden & 1) != 0;
+
+		if (ImGui::Checkbox("Hide HUD", &isHudHidden))
+		{
+			*g_gameVals.pIsHUDHidden ^= 1;
+		}
 	}
 }
-void MainWindow::DrawControllerSettingSection() const {
-	if (!ImGui::CollapsingHeader("Controller"))
+
+void MainWindow::DrawCustomPalettesSection() const
+{
+	if (!ImGui::CollapsingHeader("Palettes", ImGuiTreeNodeFlags_DefaultOpen))
 		return;
+
+	PaletteEditorWindow* paletteEditor = m_pWindowContainer->GetWindow<PaletteEditorWindow>(WindowType_PaletteEditor);
+
+	if (isInMatch())
+	{
+		paletteEditor->ShowAllPaletteSelections("Main");
+	}
+	else
+	{
+		ImGui::UnavailableText("Start a match to choose palettes.");
+	}
+
+	if (isPaletteEditingEnabledInCurrentState())
+	{
+		if (ImGui::Button("Palette editor"))
+			paletteEditor->ToggleOpen();
+	}
+	else
+	{
+		ImGui::DisabledButton("Palette editor");
+		ImGui::HoverTooltip("Available in training and local versus matches");
+	}
+
+	ImGui::SameLine();
+	paletteEditor->ShowReloadAllPalettesButton();
+	ImGui::SameLine();
+	paletteEditor->ShowOpenPaletteFolderButton();
+}
+
+void MainWindow::DrawHitboxOverlaySection() const
+{
+	if (!ImGui::CollapsingHeader("Hitboxes", ImGuiTreeNodeFlags_DefaultOpen))
+		return;
+
+	if (!isHitboxOverlayEnabledInCurrentState())
+	{
+		ImGui::UnavailableText("Available in training, local versus and replay matches.");
+		return;
+	}
+
+	HitboxOverlay* hitboxOverlay = m_pWindowContainer->GetWindow<HitboxOverlay>(WindowType_HitboxOverlay);
+	bool isOpen = hitboxOverlay->IsOpen();
+
+	if (ImGui::Checkbox("Show hitboxes", &isOpen))
+	{
+		hitboxOverlay->ToggleOpen();
+		g_gameVals.isFrameFrozen = false;
+	}
+
+	if (!isOpen)
+		return;
+
+	if (!g_interfaces.player1.IsCharDataNullPtr() && !g_interfaces.player2.IsCharDataNullPtr())
+	{
+		const CharData* const players[2] = { g_interfaces.player1.GetData(), g_interfaces.player2.GetData() };
+		const char* const labels[2] = { "Player 1", "Player 2" };
+
+		for (int i = 0; i < 2; i++)
+		{
+			ImGui::Checkbox(labels[i], &hitboxOverlay->drawCharacterHitbox[i]);
+			ImGui::HoverTooltip(getCharacterNameByIndexA(players[i]->charIndex).c_str());
+			ImGui::SameLine();
+			ImGui::TextDisabled("%s", players[i]->currentAction);
+		}
+	}
+
+	ImGui::Spacing();
+	ImGui::Checkbox("Hitbox / hurtbox", &hitboxOverlay->drawHitboxHurtbox);
+	ImGui::Checkbox("Origin", &hitboxOverlay->drawOriginLine);
+	ImGui::SameLine();
+	ImGui::ShowHelpMarker("The point in space where your character resides. \nImportant!: This is a single point, the render is composed of two lines to facilitate viewing, the actual point is where the two lines touch.");
+	ImGui::Checkbox("Collision", &hitboxOverlay->drawCollisionBoxes);
+	ImGui::SameLine();
+	ImGui::ShowHelpMarker("Defines collision between objects/characters. Also used for throw range checks.");
+	ImGui::Checkbox("Throw / move range", &hitboxOverlay->drawRangeCheckBoxes);
+	ImGui::SameLine();
+	ImGui::ShowHelpMarker("Throw Range Box(yellow): All throws require the throw range check. In order to pass this check the throw range box must overlap target's  collision box.\n\nMove Range Box(green): All throws and some moves require the move range check. In order to pass this check the move range box must overlap the target's origin point.\n\n\n\nHow do throws connect?\n\nIn order for a throw to connect you must satisfy the following conditions:\n1: Both players must be on the ground or in the air. This is decided by their origin position, not sprite.\n2: You must pass the move range check.\n3: You must pass the throw range check.\n4: The hitbox of the throw must overlap the hurtbox of the target.\n5: The target must not be throw immune.\n");
+
+	ImGui::PushItemWidth(ImGui::GetFontSize() * 10);
+	hitboxOverlay->DrawRectThicknessSlider();
+	hitboxOverlay->DrawRectFillTransparencySlider();
+	ImGui::PopItemWidth();
+
+	ImGui::Spacing();
+	ImGui::Checkbox("Freeze frame", &g_gameVals.isFrameFrozen);
+	ImGui::HoverTooltip(("Hotkey: " + Settings::settingsIni.freezeFrameKeybind).c_str());
+
+	if (!g_gameVals.pFrameCount)
+		return;
+
+	ImGui::SameLine();
+	ImGui::TextDisabled("Frame %u", *g_gameVals.pFrameCount);
+	ImGui::SameLine();
+
+	if (ImGui::SmallButton("Reset"))
+	{
+		*g_gameVals.pFrameCount = 0;
+		g_gameVals.framesToReach = 0;
+	}
+	ImGui::HoverTooltip("Reset the frame counter");
+
+	if (g_gameVals.isFrameFrozen)
+	{
+		if (ImGui::Button("Step"))
+		{
+			g_gameVals.framesToReach = *g_gameVals.pFrameCount + hitboxOverlay->framesToStep;
+		}
+		ImGui::HoverTooltip(("Hotkey: " + Settings::settingsIni.stepFramesKeybind).c_str());
+
+		ImGui::SameLine();
+		ImGui::PushItemWidth(ImGui::GetFontSize() * 10);
+		ImGui::SliderInt("##frames_to_step", &hitboxOverlay->framesToStep, 1, 60, "%.0f frame(s)");
+		ImGui::PopItemWidth();
+	}
+}
+
+void MainWindow::DrawFrameHistorySection()
+{
+	if (!ImGui::CollapsingHeader("Frame history"))
+		return;
+
+	if (!isFrameHistoryEnabledInCurrentState())
+	{
+		ImGui::UnavailableText("Available in training and replay matches.");
+		return;
+	}
+
+	if (g_interfaces.player1.IsCharDataNullPtr() || g_interfaces.player2.IsCharDataNullPtr())
+	{
+		ImGui::UnavailableText("The characters are not loaded.");
+		return;
+	}
+
+	FrameHistoryWindow* frameHistWin = m_pWindowContainer->GetWindow<FrameHistoryWindow>(WindowType_FrameHistory);
+	bool isOpen = frameHistWin->IsOpen();
+
+	if (ImGui::Checkbox("Show frame history", &isOpen))
+	{
+		frameHistWin->ToggleOpen();
+	}
+	ImGui::SameLine();
+	ImGui::ShowHelpMarker(
+		"Shows a column of boxes for each non-idle frame.\n\n"
+		"First row, player state:\n"
+		" - Startup: green\n"
+		" - Active: red\n"
+		" - Recovery: blue\n"
+		" - Blockstun: yellow\n"
+		" - Hitstun: purple\n"
+		" - Hard landing recovery: blush\n"
+		" - Special, hard to classify (e.g. dashes): aquamarine\n\n"
+		"Second row, invulnerability (white) and guard point / armor (brown). The position shows the attribute:\n"
+		" - Head: top\n"
+		" - Body: middle\n"
+		" - Foot: bottom\n"
+		" - Projectile: left\n"
+		" - Throw: right");
+
+	ImGui::Checkbox("Auto reset", &frameHistWin->resetting);
+	ImGui::SameLine();
+	ImGui::ShowHelpMarker("Start over when a new action begins after both players were idle. Turn it off to keep the previous frames.");
+
+	ImGui::PushItemWidth(ImGui::GetFontSize() * 10);
+	m_frameHistorySettingsChanged |= ImGui::SliderFloat("Box width", &frameHistWin->width, 1.0f, 100.0f, "%.0f");
+	m_frameHistorySettingsChanged |= ImGui::SliderFloat("Box height", &frameHistWin->height, 1.0f, 100.0f, "%.0f");
+	m_frameHistorySettingsChanged |= ImGui::SliderFloat("Spacing", &frameHistWin->spacing, 1.0f, 100.0f, "%.0f");
+	ImGui::PopItemWidth();
+}
+
+void MainWindow::SaveFrameHistorySettings()
+{
+	// Saving rewrites the whole settings.ini, so wait until the slider is released instead of doing it on every frame of the drag
+	if (!m_frameHistorySettingsChanged || ImGui::IsAnyItemActive())
+		return;
+
+	const FrameHistoryWindow* frameHistWin = m_pWindowContainer->GetWindow<FrameHistoryWindow>(WindowType_FrameHistory);
+	Settings::changeSetting("FrameHistoryWidth", std::to_string(frameHistWin->width));
+	Settings::changeSetting("FrameHistoryHeight", std::to_string(frameHistWin->height));
+	Settings::changeSetting("FrameHistorySpacing", std::to_string(frameHistWin->spacing));
+	m_frameHistorySettingsChanged = false;
+}
+
+void MainWindow::DrawFrameAdvantageSection() const
+{
+	if (!ImGui::CollapsingHeader("Frame advantage"))
+		return;
+
+	// Same requirements as the frame history: training or replay match
+	if (!isFrameHistoryEnabledInCurrentState())
+	{
+		ImGui::UnavailableText("Available in training and replay matches.");
+		return;
+	}
+
+	if (!g_gameVals.pEntityList)
+		return;
+
+	IWindow* frameAdvantageWindow = m_pWindowContainer->GetWindow(WindowType_FrameAdvantage);
+	bool isOpen = frameAdvantageWindow->IsOpen();
+
+	if (ImGui::Checkbox("Show frame advantage", &isOpen))
+	{
+		frameAdvantageWindow->ToggleOpen();
+	}
+
+	ImGui::Checkbox("Advantage on stagger hit", &idleActionToggles.ukemiStaggerHit);
+}
+
+void MainWindow::DrawTrainingToolsSection() const
+{
+	ImGui::Spacing();
+
+	if (ImGui::Button("States and playback"))
+	{
+		m_pWindowContainer->GetWindow(WindowType_Scr)->ToggleOpen();
+	}
+	ImGui::HoverTooltip("Dummy actions, playback slots, save states, replay takeover and local replays");
+
+	if (g_gameVals.pGameMode && *g_gameVals.pGameMode == GameMode_ReplayTheater)
+	{
+		ImGui::SameLine();
+
+		if (ImGui::Button("Replay rewind"))
+			m_pWindowContainer->GetWindow(WindowType_ReplayRewind)->ToggleOpen();
+	}
+}
+
+void MainWindow::DrawOnlineSection() const
+{
+	const std::string currentPlayersCount = g_interfaces.pSteamApiHelper ? g_interfaces.pSteamApiHelper->GetCurrentPlayersCountString() : "<No data>";
+
+	ImGui::AlignTextToFramePadding();
+	ImGui::TextUnformatted("Players in game:");
+	ImGui::SameLine();
+	ImGui::TextColored(ImVec4(0.45f, 0.87f, 0.55f, 1.0f), "%s", currentPlayersCount.c_str());
+	ImGui::SameLine();
+
+	if (ImGui::Button("Room window"))
+	{
+		m_pWindowContainer->GetWindow(WindowType_Room)->ToggleOpen();
+	}
+}
+
+void MainWindow::DrawAvatarSection() const
+{
+	if (!ImGui::CollapsingHeader("Avatar", ImGuiTreeNodeFlags_DefaultOpen))
+		return;
+
+	if (!g_gameVals.playerAvatarAddr || !g_gameVals.playerAvatarColAddr || !g_gameVals.playerAvatarAcc1 || !g_gameVals.playerAvatarAcc2)
+	{
+		ImGui::UnavailableText("Enter network mode once to change your avatar.");
+		return;
+	}
+
+	ImGui::PushItemWidth(ImGui::GetFontSize() * 13);
+	ImGui::SliderInt("Avatar", g_gameVals.playerAvatarAddr, 0, 0x2F);
+	ImGui::SliderInt("Color", g_gameVals.playerAvatarColAddr, 0, 0x3);
+	ImGui::SliderByte("Accessory 1", g_gameVals.playerAvatarAcc1, 0, 0xCF);
+	ImGui::SliderByte("Accessory 2", g_gameVals.playerAvatarAcc2, 0, 0xCF);
+	ImGui::PopItemWidth();
+}
+
+void MainWindow::DrawReplayUploadSection() const
+{
+	if (!ImGui::CollapsingHeader("Replay database", ImGuiTreeNodeFlags_DefaultOpen))
+		return;
+
+	const bool isUploadEnabled = g_modVals.uploadReplayData == 1;
+
+	ImGui::AlignTextToFramePadding();
+	ImGui::Text("Automatic upload: %s", isUploadEnabled ? "on" : "off");
+	ImGui::SameLine();
+
+	if (ImGui::Button("Change"))
+	{
+		m_pWindowContainer->GetWindow(WindowType_ReplayDBPopup)->ToggleOpen();
+	}
+
+	ImGui::ButtonUrl("Open replay database", REPLAY_DB_FRONTEND);
+}
+
+void MainWindow::DrawGeneralSection() const
+{
+	if (!g_gameVals.pGameMoney)
+		return;
+
+	ImGui::PushItemWidth(ImGui::GetFontSize() * 10);
+
+	if (ImGui::InputInt("Game money (P$)", g_gameVals.pGameMoney, 1000, 10000) && *g_gameVals.pGameMoney < 0)
+	{
+		*g_gameVals.pGameMoney = 0;
+	}
+
+	ImGui::PopItemWidth();
+}
+
+void MainWindow::DrawControllerSettingSection() const
+{
 	static bool controller_position_swapped = false;
 
-	if (ImGui::Checkbox("Keyboard + Controller / Swap controller pos", &controller_position_swapped)) {
+	if (ImGui::Checkbox("Swap controller positions", &controller_position_swapped))
+	{
 		//make the battle_key_controller into a proper struck later
 		char*** battle_key_controller = (char***)(GetBbcfBaseAdress() + 0x8929c8);
 		char** menu_control_p1 = (char**)((char*)*battle_key_controller + 0x10);
@@ -439,29 +467,31 @@ void MainWindow::DrawControllerSettingSection() const {
 		std::swap(*unknown_p1, *unknown_p2);
 	}
 	ImGui::SameLine();
-	ImGui::ShowHelpMarker("Swap the p1 and p2 controller positions. This can be used to play locally with a single controller and a keyboard as this will force the single controller to be in p2 position while the keyboard is always p1.");
+	ImGui::ShowHelpMarker("Swaps the P1 and P2 controllers. Lets you play locally with one controller and a keyboard: the controller is forced to P2, while the keyboard is always P1.");
 }
-void MainWindow::DrawLinkButtons() const
+
+void MainWindow::DrawUtilButtons() const
 {
-	//ImGui::ButtonUrl("Replay Database", REPLAY_DB_FRONTEND, BTN_SIZE);
-	if (*g_gameVals.pGameMode == GameMode_ReplayTheater) {
-		if (ImGui::Button("Toggle Rewind"))
-			m_pWindowContainer->GetWindow(WindowType_ReplayRewind)->ToggleOpen();
-	}
-	ImGui::ButtonUrl("Replay Database", REPLAY_DB_FRONTEND);
-	ImGui::SameLine();
-	if (ImGui::Button("Enable/Disable Upload")) {
-		m_pWindowContainer->GetWindow(WindowType_ReplayDBPopup)->ToggleOpen();
+	if (ImGui::Button("Log"))
+	{
+		m_pWindowContainer->GetWindow(WindowType_Log)->ToggleOpen();
 	}
 
 	ImGui::SameLine();
-	ImGui::ButtonUrl("GitHub", MOD_LINK_GITHUB, BTN_SIZE);
-	
+	ImGui::ButtonUrl("GitHub", MOD_LINK_GITHUB);
+
+#ifdef _DEBUG
+	ImGui::SameLine();
+	if (ImGui::Button("Debug"))
+	{
+		m_pWindowContainer->GetWindow(WindowType_Debug)->ToggleOpen();
+	}
+#endif
 }
 
 void MainWindow::DrawLoadedSettingsValuesSection() const
 {
-	if (!ImGui::CollapsingHeader("Settings.ini Values"))
+	if (!ImGui::CollapsingHeader("Loaded settings.ini values"))
 		return;
 
 	// Not using ImGui columns here because they are bugged if the window has always_autoresize flag. The window 
@@ -469,7 +499,7 @@ void MainWindow::DrawLoadedSettingsValuesSection() const
 
 	std::ostringstream oss;
 
-	ImGui::BeginChild("loaded_settings", ImVec2(0, 300.0f), true, ImGuiWindowFlags_HorizontalScrollbar);
+	ImGui::BeginChild("loaded_settings", ImVec2(0, ImGui::GetFontSize() * 18), true, ImGuiWindowFlags_HorizontalScrollbar);
 
 	//X-Macro
 #define SETTING(_type, _var, _inistring, _defaultval) \

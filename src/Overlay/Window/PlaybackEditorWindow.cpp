@@ -1,5 +1,11 @@
 #include "PlaybackEditorWindow.h"
+#include "Overlay/imgui_utils.h"
 #include <vector>
+
+void PlaybackEditorWindow::BeforeDraw()
+{
+	ImGui::SetNextWindowSize(ImVec2(ImGui::GetFontSize() * 36, ImGui::GetFontSize() * 36), ImGuiCond_FirstUseEver);
+}
 
 void PlaybackEditorWindow::Draw() {
     static std::vector<std::vector<char>> playback_slot_buffers = { PlaybackSlot(1).get_slot_buffer(),
@@ -21,19 +27,21 @@ void PlaybackEditorWindow::Draw() {
         playback_slot_buffers[selected_slot] = PlaybackSlot(selected_slot+1).get_slot_buffer();
         facing_direction_slot_buffers[selected_slot] = PlaybackSlot(selected_slot + 1).get_facing_direction();
     }
-    ImGui::Text("Recording side: %c", facing_direction_slot_buffers[selected_slot]? 'R': 'L');
-    if (ImGui::Button("Switch recording side")) {
+    ImGui::SameLine();
+    ImGui::Text("Recording side: %s", facing_direction_slot_buffers[selected_slot] ? "right" : "left");
+    ImGui::SameLine();
+    if (ImGui::Button("Switch side")) {
         facing_direction_slot_buffers[selected_slot] = !facing_direction_slot_buffers[selected_slot];
     }
-    ImGui::BeginChild("asdfasdfasdf", ImVec2(-1, ImGui::GetContentRegionAvail().y * 0.95f),true);
+    ImGui::BeginChild("playback_editor_frames", ImVec2(0, -(ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y)),true);
     ImGui::Columns(1);
     ImGui::Separator();
     ImGui::Columns(4, "mycolumns"); // 4-ways, with border
     ImGui::Separator();
-    ImGui::Text("Add/Remove"); ImGui::NextColumn();
+    ImGui::Text("Edit"); ImGui::NextColumn();
     ImGui::Text("Frame"); ImGui::NextColumn();
-    ImGui::Text("Literal"); ImGui::NextColumn();
-    ImGui::Text("Command"); ImGui::NextColumn();
+    ImGui::Text("Input"); ImGui::NextColumn();
+    ImGui::Text("Raw value"); ImGui::NextColumn();
     ImGui::Separator();
     int counter = 0;
     static float initialScrollPosition = 0.0f;
@@ -55,33 +63,41 @@ void PlaybackEditorWindow::Draw() {
             ImGui::PopID();
             break;
         }
+        ImGui::HoverTooltip("Remove this frame");
         ImGui::SameLine();
         if (ImGui::SmallButton("+B")) {
-            //will copy current to below
+            //will copy current before
             apply_scroll_pos = true;
             it = selected_slot_buffer->insert(it, *it);
             ImGui::PopID();
             break;
 
         }
+        ImGui::HoverTooltip("Insert a copy before this frame");
         ImGui::SameLine();
         if (ImGui::SmallButton("+A")) {
-            //will copy current to above
+            //will copy current after
             apply_scroll_pos = true;
             it = selected_slot_buffer->insert(it + 1, *it);
             ImGui::PopID();
             break;
         }
-        ImGui::SameLine();
+        ImGui::HoverTooltip("Insert a copy after this frame");
 
         ImGui::NextColumn();
         ImGui::Text("%d", counter+1); ImGui::NextColumn();
         if (ImGui::SmallButton(PlaybackEditorWindow::interpret_move_absolute(*it).c_str())) {
             PlaybackEditorWindow::line_edit_ptr = &(*it);
+            // start from the current input instead of the last edited one
+            const int current_dir = (*it & 0x0f) - 1;
+            edit_direction = current_dir >= 0 && current_dir < 9 ? current_dir : 4;
+            for (int button = 0; button < 4; button++) {
+                edit_buttons[button] = (*it & (0x10 << button)) != 0;
+            }
             ImGui::OpenPopup("Edit Input");
 
         }; ImGui::NextColumn();
-        ImGui::Text("0x%x", *it); ImGui::NextColumn();
+        ImGui::Text("0x%02x", (unsigned char)*it); ImGui::NextColumn();
 
 
         ImGui::Separator();
@@ -93,7 +109,7 @@ void PlaybackEditorWindow::Draw() {
                 PlaybackEditorWindow::DrawEditLinePopup(PlaybackEditorWindow::line_edit_ptr);
                 //PlaybackEditorWindow::DrawEditLinePopup();
             }
-
+            ImGui::EndPopup();
         }
         
         ImGui::PopID();
@@ -105,94 +121,63 @@ void PlaybackEditorWindow::Draw() {
     ImGui::Separator();
 
     ImGui::EndChild();
-    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - 60);
-    
-    if (ImGui::Button("SAVE##playback_editor", ImVec2(60, 29))) {
+    if (ImGui::Button("Save to slot##playback_editor")) {
         PlaybackEditorWindow::playback_manager.load_into_slot(*selected_slot_buffer, facing_direction_slot_buffers[selected_slot], selected_slot + 1);
     }
+    ImGui::SameLine();
+    ImGui::TextDisabled("%d / %d frames", (int)selected_slot_buffer->size(), MAX_SLOT_FRAMES);
     return;
 }
 void PlaybackEditorWindow::DrawEditLinePopup(char* line) {
-//void PlaybackEditorWindow::DrawEditLinePopup() {
-    ImGui::SetNextWindowPos(ImGui::GetMousePos());
-    ImGui::PushID("draw_edit_line_popup");
-    //static std::vector<bool> selected_dir = { false,false ,false ,false ,false ,false ,false ,false ,false };
-    static bool selected_button[4] = { false,false ,false ,false };
-    static int selected_dir = 4;
-    const char* direction[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9"};
-    //ImGui::Combo("Directions##playback_editor_window", &selected_dir, direction, IM_ARRAYSIZE(direction));
-    //ImGui::Columns(1);
-    ImGui::Separator();
-    ImGui::Columns(3);
-    ImGui::Combo("##playback_editor_window", &selected_dir, direction, IM_ARRAYSIZE(direction), ImGuiComboFlags_HeightLargest);
-        //ImGui::Columns(3, "keypad#draw_edit_line_popup");
-        ImGui::SetColumnWidth(0, ImGui::CalcTextSize("Directionxxxxxx").x);
-        ImGui::SetColumnWidth(1, ImGui::CalcTextSize("9000").x);
-        ImGui::SetColumnWidth(2, ImGui::CalcTextSize("9000").x);
-        //ImGui::Selectable("7", selected_dir[6], ImGuiSelectableFlags_DontClosePopups); ImGui::SameLine(); //ImGui::NextColumn();
-        //ImGui::Selectable("8", selected_dir[7], ImGuiSelectableFlags_DontClosePopups); ImGui::SameLine(); ImGui::NextColumn();
-        //ImGui::Selectable("9", selected_dir[8], ImGuiSelectableFlags_DontClosePopups); ImGui::NextColumn();
-        //ImGui::Selectable("4", selected_dir[3], ImGuiSelectableFlags_DontClosePopups); ImGui::SameLine(); ImGui::NextColumn();
-        //ImGui::Selectable("5", selected_dir[4], ImGuiSelectableFlags_DontClosePopups); ImGui::SameLine(); ImGui::NextColumn();
-        //ImGui::Selectable("6", selected_dir[5], ImGuiSelectableFlags_DontClosePopups); ImGui::NextColumn();
-        //ImGui::Selectable("1", selected_dir[0], ImGuiSelectableFlags_DontClosePopups); ImGui::SameLine(); ImGui::NextColumn();
-        //ImGui::Selectable("2", selected_dir[1], ImGuiSelectableFlags_DontClosePopups); ImGui::SameLine(); ImGui::NextColumn();
-        //ImGui::Selectable("3", selected_dir[2], ImGuiSelectableFlags_DontClosePopups); ImGui::NextColumn();
-    ImGui::SameLine();
-    ImGui::NextColumn();
-    //ImGui::SameLine();
-  
-        //ImGui::SameLine();
-        //ImGui::Columns(2);
-        ImGui::Selectable("A", &selected_button[0], ImGuiSelectableFlags_DontClosePopups); ImGui::SameLine(); ImGui::NextColumn();
-        ImGui::Selectable("B", &selected_button[1] , ImGuiSelectableFlags_DontClosePopups); ImGui::NextColumn(); ImGui::NextColumn();
-        ImGui::Selectable("C", &selected_button[2] , ImGuiSelectableFlags_DontClosePopups); ImGui::SameLine(); ImGui::NextColumn();
-        ImGui::Selectable("D", &selected_button[3] , ImGuiSelectableFlags_DontClosePopups);
+    // numpad notation, laid out like a numpad
+    static const int numpad[9] = { 7, 8, 9, 4, 5, 6, 1, 2, 3 };
+    static const char* const button_names[4] = { "A", "B", "C", "D" };
+    const ImVec2 key_size(ImGui::GetFrameHeight() * 1.4f, ImGui::GetFrameHeight());
 
+    ImGui::BeginGroup();
+    ImGui::TextUnformatted("Direction");
+    for (int i = 0; i < 9; i++) {
+        if (i % 3 != 0) {
+            ImGui::SameLine();
+        }
+        const std::string label = std::to_string(numpad[i]) + "##direction";
+        if (ImGui::TabButton(label.c_str(), edit_direction == numpad[i] - 1, key_size)) {
+            edit_direction = numpad[i] - 1;
+        }
+    }
+    ImGui::EndGroup();
 
-    ImGui::Columns(1);
-    //std::vector<bool> directionals = { d1,d2,d3,d4,d5,d6,d7,d8,d9 };
-    //for (auto& dir : directionals) {
-    //    return;
-    //}
+    ImGui::SameLine(0, ImGui::GetFontSize() * 1.5f);
 
+    ImGui::BeginGroup();
+    ImGui::TextUnformatted("Buttons");
+    for (int i = 0; i < 4; i++) {
+        if (i % 2 != 0) {
+            ImGui::SameLine();
+        }
+        if (ImGui::TabButton(button_names[i], edit_buttons[i], key_size)) {
+            edit_buttons[i] = !edit_buttons[i];
+        }
+    }
+    ImGui::EndGroup();
 
     ImGui::Separator();
 
-
-    if (ImGui::Button("OK", ImVec2(120, 0))) {
-        char input = 0;
-        input = selected_dir + 1;
-        if (selected_button[0]) {
-            //A is selected
-            input += 0x10;
+    const ImVec2 action_size(ImGui::GetFontSize() * 6, 0);
+    if (ImGui::Button("OK", action_size)) {
+        int input = edit_direction + 1;
+        for (int i = 0; i < 4; i++) {
+            if (edit_buttons[i]) {
+                input |= 0x10 << i;
+            }
         }
-        if (selected_button[1]) {
-            //B is selected
-            input += 0x20;
-        }
-        if (selected_button[2]) {
-            //C is selected
-            input += 0x40;
-        }
-        if (selected_button[3]) {
-            //D is selected
-            input += 0x80;
-        }
-        *line = input;
-        //selected_dir = { false,false ,false ,false ,false ,false ,false ,false ,false };
+        *line = (char)input;
         ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Cancel", ImVec2(120, 0))) {
-        //selected_dir = { false,false ,false ,false ,false ,false ,false ,false ,false };
+    if (ImGui::Button("Cancel", action_size)) {
         ImGui::CloseCurrentPopup();
     }
-    ImGui::PopID();
-    ImGui::EndPopup();
-
-
-
 }
 std::string PlaybackEditorWindow::interpret_move_absolute(char move) {
     auto button_bits = move & 0xf0;
@@ -263,7 +248,7 @@ std::string PlaybackEditorWindow::interpret_move_absolute(char move) {
         move_t += "+A+B+D";
         break;
     case 0x70:
-        move_t += "+A+B+D";
+        move_t += "+A+B+C";
         break;
     case 0xD0:
         move_t += "+A+C+D";
@@ -348,7 +333,7 @@ std::string PlaybackEditorWindow::interpret_move_L_R(char move, int side) {
         move_t += "+A+B+D";
         break;
     case 0x70:
-        move_t += "+A+B+D";
+        move_t += "+A+B+C";
         break;
     case 0xD0:
         move_t += "+A+C+D";

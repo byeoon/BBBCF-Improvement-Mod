@@ -12,31 +12,15 @@
 
 void RoomWindow::BeforeDraw()
 {
-	ImGui::SetWindowPos(m_windowTitle.c_str(), ImVec2(200, 200), ImGuiCond_FirstUseEver);
-
-	//ImVec2 windowSizeConstraints;
-	//switch (Settings::settingsIni.menusize)
-	//{
-	//case 1:
-	//	windowSizeConstraints = ImVec2(250, 190);
-	//	break;
-	//case 3:
-	//	windowSizeConstraints = ImVec2(400, 230);
-	//	break;
-	//default:
-	//	windowSizeConstraints = ImVec2(330, 230);
-	//}
-
-	ImVec2 windowSizeConstraints = ImVec2(300, 190);
-
-	ImGui::SetNextWindowSizeConstraints(windowSizeConstraints, ImVec2(1000, 1000));
+	ImGui::SetNextWindowPos(ImVec2(200, 200), ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowSizeConstraints(ImVec2(ImGui::GetFontSize() * 21, 0), ImVec2(FLT_MAX, FLT_MAX));
 }
 
 void RoomWindow::Draw()
 {
 	if (!g_interfaces.pRoomManager->IsRoomFunctional())
 	{
-		ImGui::TextDisabled("YOU ARE NOT IN A ROOM OR ONLINE MATCH!");
+		ImGui::UnavailableText("Join a room or an online match to see its options and the other Improvement Mod users here.");
 		m_windowTitle = m_origWindowTitle;
 
 		return;
@@ -45,10 +29,7 @@ void RoomWindow::Draw()
 	std::string roomTypeName = g_interfaces.pRoomManager->GetRoomTypeName();
 	SetWindowTitleRoomType(roomTypeName);
 
-	ImGui::Text("Online type: %s", roomTypeName.c_str());
-
-	ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 5.0f);
-
+	ImGui::Text("Room type: %s", roomTypeName.c_str());
 
 	if (isStageSelectorEnabledInCurrentState())
 	{
@@ -91,8 +72,6 @@ void RoomWindow::Draw()
 		DrawMatchImPlayers();
 	}
 
-	ImGui::PopStyleVar();
-
 }
 
 void RoomWindow::SetWindowTitleRoomType(const std::string& roomTypeName)
@@ -114,12 +93,11 @@ void RoomWindow::DrawRoomImPlayers()
 {
 	ImGui::BeginGroup();
 	ImGui::TextUnformatted("Improvement Mod users in Room:");
-	ImGui::BeginChild("RoomImUsers", ImVec2(230, 150), true);
+	ImGui::BeginChild("RoomImUsers", ImVec2(ImGui::GetFontSize() * 19, ImGui::GetTextLineHeightWithSpacing() * 8), true);
 
 	for (const IMPlayer& imPlayer : g_interfaces.pRoomManager->GetIMPlayersInCurrentRoom())
 	{
 		ShowClickableSteamUser(imPlayer.steamName.c_str(), imPlayer.steamID);
-		ImGui::NextColumn();
 	}
 
 	ImGui::EndChild();
@@ -130,7 +108,7 @@ void RoomWindow::DrawMatchImPlayers()
 {
 	ImGui::BeginGroup();
 	ImGui::TextUnformatted("Improvement Mod users in match:");
-	ImGui::BeginChild("MatchImUsers", ImVec2(230, 150), true);
+	ImGui::BeginChild("MatchImUsers", ImVec2(ImGui::GetFontSize() * 19, ImGui::GetTextLineHeightWithSpacing() * 8), true);
 
 	if (g_interfaces.pRoomManager->IsThisPlayerInMatch())
 	{

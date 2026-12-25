@@ -186,6 +186,9 @@ int UploadReplayBinary() {
     LPBYTE fileData = new BYTE[fileSize];
     // DWORD bytesRead;
     if (! *file_data_in_mem) {
+        InternetCloseHandle(hRequest);
+        InternetCloseHandle(hConnect);
+        InternetCloseHandle(hInternet);
         delete[] fileData;
         return 1;
     }

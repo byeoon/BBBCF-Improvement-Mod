@@ -84,7 +84,8 @@ void replace_all(
                 fileSize = file.tellg();
                 file.seekg(0, std::ios::beg);
 
-                file.read((char*)&replay_file, fileSize);
+                // never read more than the buffer can hold
+                file.read((char*)&replay_file, min((long long)fileSize, (long long)REPLAY_FILE_SIZE));
                 isLoaded = true;
                 return true;
             }
@@ -129,6 +130,7 @@ void replace_all(
         DWORD dwLength = sizeof(dwStatusCode);
         if (hInternet)
             hRequest = InternetOpenUrlA(hInternet, url.c_str(), NULL, 0, INTERNET_FLAG_RELOAD, 0);
+        if (hRequest)
             HttpQueryInfoA(
                 hRequest,
                 HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER,
@@ -136,7 +138,11 @@ void replace_all(
                 &dwLength,
                 NULL
             );
-            if (dwStatusCode != 200) { return false; }
+        if (dwStatusCode != 200) {
+            if (hRequest) InternetCloseHandle(hRequest);
+            if (hInternet) InternetCloseHandle(hInternet);
+            return false;
+        }
 
 
         if (hRequest) {
@@ -169,7 +175,9 @@ void replace_all(
         replace_all(p2n, ".", "");
         p1n = p1n.substr(0, 5);
         p2n = p2n.substr(0, 5);
-        std::string dt = replay_file.date1;
+        std::string dt(replay_file.date1, strnlen(replay_file.date1, sizeof(replay_file.date1)));
+        if (dt.size() < 24)
+            dt.resize(24, '0'); // corrupt or empty replay, substr would throw below
         std::string month = dt.substr(4, 3);
         std::string day = dt.substr(8, 2);
         std::string time = dt.substr(11, 5);
@@ -193,6 +201,11 @@ void replace_all(
         
         replace_all(fin, ":", "_");
         replace_all(fin, " ", "_");
+        // player names can contain characters that aren't allowed in file names
+        for (char& c : fin) {
+            if ((unsigned char)c < 32 || strchr("\\/*?\"<>|", c) != nullptr)
+                c = '_';
+        }
 
         return fin;
     }
@@ -364,6 +377,7 @@ bool ReplayFileManager::check_file_validity(ReplayFile* file) {
 void ReplayFileManager::load_replay_list_from_archive(int page) {
     // load filenames
     std::vector<std::string> all_filenames;
+    CreateDirectoryA(REPLAY_ARCHIVE_FOLDER_PATH, NULL); // directory_iterator throws if the folder doesn't exist yet
     for (const auto& f : std::experimental::filesystem::directory_iterator(REPLAY_ARCHIVE_FOLDER_PATH)) {
         std::string pp = f.path().filename().string();
         all_filenames.push_back(pp);
@@ -411,12 +425,13 @@ void ReplayFileManager::load_replay_list_from_archive(int page) {
         f.close();
         //replay_list->order[j] = n - 1 - j; // set order, most recent replay first
     }
+    replay_list->count = valid_replay_count;
+
     // if we have less than 100 replays, hide the rest
     for (; valid_replay_count < 100; valid_replay_count++) {
         replay_list->replays[valid_replay_count].data()->valid = 0;
         //replay_list->order[j] = 99; // push empty items to the back
     }
-    replay_list->count = n;
         
     int* view = (int*)(base + 0xE9329C);
     view[0] = 0; // reset current selected item
@@ -525,7 +540,14 @@ void ReplayFileManager::load_replay_list_from_db(int page, int character1, std::
         new_name = "Save/Replay/tmp/rp" + std::string(2 - min(2, new_name.length()), '0') + new_name + ".dat";
             
         ReplayFile* rp = 0;
-        DownloadUrlBinary(L"http://" + utf8_to_utf16(g_modVals.uploadReplayDataHost) + L"/uploads/" + utf8_to_utf16(page_filenames[j]), (void**)&rp);
+        unsigned long bytesRead = DownloadUrlBinary(L"http://" + utf8_to_utf16(g_modVals.uploadReplayDataHost) + L"/uploads/" + utf8_to_utf16(page_filenames[j]), (void**)&rp);
+
+        if (rp == nullptr || bytesRead < sizeof(*rp)) {
+            // failed or incomplete download, show an empty entry instead of crashing
+            delete[] (char*)rp;
+            replay_list->replays[j].data()->valid = 0;
+            continue;
+        }
 
         std::ofstream file(new_name, std::fstream::binary);
         file.write((char*)rp, sizeof(*rp));
@@ -533,6 +555,7 @@ void ReplayFileManager::load_replay_list_from_db(int page, int character1, std::
 
         // items in replay_list.dat are initial parts of replay files in the list
         memcpy(&replay_list->replays[j], (char*)rp + 8, 0x390);
+        delete[] (char*)rp;
 
         //replay_list->order[j] = n - 1 - j; // set order, most recent replay first
     }
@@ -595,16 +618,23 @@ void ReplayFileManager::unpack_replay_buffer() {
     Method1 unpack_replay = (Method1)(base + 0x0029ca10); //&base->CBattleReplayDataManager___unpack_replay;
     unpack_replay(base + 0x115b470); //&base->static_CBattleReplayDataManager); // moves data from _.replay_buffer to _.replay
 }
-bool ReplayFileManager::validate_url_prefix(char* url) {
-    auto url_replay_db = ("http://" + g_modVals.uploadReplayDataHost);
-    auto len = url_replay_db.size();
-    auto url_replay_db_cs = url_replay_db.c_str();
-    auto url_replay_db_cs_2 = "https://bbreplay.ovh";
-    auto len2 = 20;
-    if (strncmp(url, url_replay_db_cs, len) == 0 || strncmp(url, url_replay_db_cs_2, len2) == 0) {
-        return true;
+// Checks that the url starts with the given origin AND that the host name ends there,
+// otherwise "https://bbreplay.ovh.example.com" or "http://host:80@example.com" would be accepted as well.
+static bool url_has_origin(const char* url, const std::string& origin) {
+    if (strncmp(url, origin.c_str(), origin.size()) != 0)
+        return false;
+
+    const char* rest = url + origin.size();
+    if (*rest == ':') { // optional port
+        rest++;
+        while (*rest >= '0' && *rest <= '9') rest++;
     }
-    return false;
+    return *rest == '/' || *rest == '\0';
+}
+
+bool ReplayFileManager::validate_url_prefix(char* url) {
+    return url_has_origin(url, "http://" + g_modVals.uploadReplayDataHost) ||
+        url_has_origin(url, "https://bbreplay.ovh");
 }
 
 void ReplayFileManager::check_and_load_replay_steam()

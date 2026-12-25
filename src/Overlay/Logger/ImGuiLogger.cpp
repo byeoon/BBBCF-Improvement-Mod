@@ -73,7 +73,7 @@ void ImGuiLogger::Log(const char * fmt, ...)
 	std::string fullMessage = GetTime() + " " + result;
 
 	int oldSize = m_textBuffer.size();
-	m_textBuffer.appendfv(fullMessage.c_str(), nullptr);
+	m_textBuffer.appendf("%s", fullMessage.c_str()); // never use the message itself as format string, names can contain '%'
 
 	for (int newSize = m_textBuffer.size(); oldSize < newSize; oldSize++)
 	{

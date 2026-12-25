@@ -137,7 +137,10 @@ bool RoomManager::IsThisPlayerSpectator() const
 {
 	LOG(7, "RoomManager::IsThisPlayerSpectator\n");
 
-	return GetThisPlayerRoomMemberEntry()->matchPlayerIndex > 1;
+	const RoomMemberEntry* thisPlayerMemberEntry = GetThisPlayerRoomMemberEntry();
+
+	// Not listed in the room (yet, or anymore): treat as spectator, so nothing is sent or changed
+	return !thisPlayerMemberEntry || thisPlayerMemberEntry->matchPlayerIndex > 1;
 }
 
 bool RoomManager::IsThisPlayerInMatch() const
@@ -216,7 +219,12 @@ std::vector<IMPlayer> RoomManager::GetIMPlayersInCurrentMatch() const
 	LOG(7, "RoomManager::GetIMPlayersInCurrentMatch\n");
 
 	std::vector<IMPlayer> currentMatchIMPlayers;
-	uint32_t matchId = GetThisPlayerRoomMemberEntry()->matchId;
+	const RoomMemberEntry* thisPlayerMemberEntry = GetThisPlayerRoomMemberEntry();
+
+	if (!thisPlayerMemberEntry)
+		return currentMatchIMPlayers;
+
+	uint32_t matchId = thisPlayerMemberEntry->matchId;
 
 	for (const IMPlayer& imPlayer : m_imPlayers)
 	{
@@ -293,6 +301,9 @@ std::vector<IMPlayer> RoomManager::GetIMPlayersInCurrentMatchNonSpec() const
 
 void RoomManager::AddIMPlayerToRoom(const IMPlayer& imPlayer)
 {
+	if (imPlayer.roomMemberIndex < 0 || imPlayer.roomMemberIndex >= m_imPlayers.size())
+		return;
+
 	m_imPlayers[imPlayer.roomMemberIndex] = imPlayer;
 }
 
@@ -305,10 +316,12 @@ bool RoomManager::IsPacketFromSameMatch(Packet* packet) const
 {
 	const RoomMemberEntry* pRoomMemberEntry = GetRoomMemberEntryByIndex(packet->roomMemberIndex);
 
-	if (!pRoomMemberEntry)
+	const RoomMemberEntry* thisPlayerMemberEntry = GetThisPlayerRoomMemberEntry();
+
+	if (!pRoomMemberEntry || !thisPlayerMemberEntry)
 		return false;
 
-	return pRoomMemberEntry->matchId == GetThisPlayerRoomMemberEntry()->matchId;
+	return pRoomMemberEntry->matchId == thisPlayerMemberEntry->matchId;
 }
 
 // IsPacketFromSameMatch should be called beforehand

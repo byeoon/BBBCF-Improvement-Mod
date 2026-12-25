@@ -22,7 +22,7 @@ void ActiveGameModeWidget()
 		activeGameMode = g_interfaces.pGameModeManager->GetCurrentGameModeName();
 	}
 
-	ImGui::Text("ACTIVE GAME MODE: %s", activeGameMode.c_str());
+	ImGui::Text("Active game mode: %s", activeGameMode.c_str());
 
 	if (isOnlineMatch && isOnCharacterSelectionScreen())
 	{

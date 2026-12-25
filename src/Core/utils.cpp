@@ -45,7 +45,9 @@ void WriteToProtectedMemory(uintptr_t addressToWrite, char* valueToWrite, int by
 	memcpy((LPVOID)addressToWrite, valueToWrite, byteNum);
 
 	//reset the permissions of the address back to oldProtection after writting memory
-	VirtualProtect((LPVOID)(addressToWrite), byteNum, OldProtection, NULL);
+	//(the last parameter is mandatory, the call fails with NULL)
+	unsigned long temp;
+	VirtualProtect((LPVOID)(addressToWrite), byteNum, OldProtection, &temp);
 }
 
 char* RawMemoryArrayToString(unsigned char* srcBuf, int length)

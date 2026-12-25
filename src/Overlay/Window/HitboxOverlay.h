@@ -17,6 +17,7 @@ public:
 	bool drawCollisionBoxes = false;
 	bool drawRangeCheckBoxes = false;
 	bool drawCharacterHitbox[2] = {true, true};
+	int framesToStep = 1;
 
 	HitboxOverlay(const std::string& windowTitle, bool windowClosable,
 		ImGuiWindowFlags windowFlags)

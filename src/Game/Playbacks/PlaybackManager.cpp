@@ -22,8 +22,10 @@ void  PlaybackManager::save_to_file(std::vector<char> slot_buffer, char facing_d
 
     std::string fpath = "./slots/";
     fpath += fname;
-    fpath += ".playback";
-    std::ofstream out(fpath);
+    if (fpath.find(".playback") == std::string::npos) { // same rule as load_from_file
+        fpath += ".playback";
+    }
+    std::ofstream out(fpath, std::ios::binary);
     out << facing_direction;
     for (const auto& e : slot_buffer) out << e;
     out.close();
@@ -42,7 +44,9 @@ std::vector<char> PlaybackManager::load_from_file(char* fname) {
         file.seekg(0, std::ios::end);
         fileSize = file.tellg();
         file.seekg(0, std::ios::beg);
-
+        if (fileSize <= 0) {
+            return std::vector<char>{};
+        }
 
         std::vector<char> fileData(fileSize);
         file.read((char*)&fileData[0], fileSize);

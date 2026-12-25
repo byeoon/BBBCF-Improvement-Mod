@@ -17,15 +17,23 @@ enum CustomGameMode
 {
 	CustomGameMode_None,
 	CustomGameMode_Steroid,
-	CustomGameMode_Hyper,
 	CustomGameMode_Vampire,
 	CustomGameMode_ExVampire,
 	CustomGameMode_OnePunch,
 	CustomGameMode_TwoPunch,
 	CustomGameMode_FivePunch,
 	CustomGameMode_TugOfWar,
-	CustomGameMode_InfiniteHeat
+	CustomGameMode_InfiniteHeat,
+
+	// These values are sent over the network. Add new modes at the END only, otherwise the ids no longer
+	// match those of players on the original Improvement Mod and both sides activate different modes.
+	CustomGameMode_Hyper,
+
+	CustomGameMode_COUNT
 };
+
+// Modes from here on don't exist in the original Improvement Mod
+#define CUSTOM_GAME_MODE_FIRST_FORK_ONLY CustomGameMode_Hyper
 
 struct GameMode_t
 {

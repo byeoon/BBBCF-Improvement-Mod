@@ -16,10 +16,12 @@ public:
 	~ScrWindow() override = default;
 
 protected:
+	void BeforeDraw() override;
 	void Draw() override;
 
 	void swap_character_coordinates();
 	void check_wakeup_delay();
+	void clear_registered_actions();
 
 private:
 	void DrawGenericOptionsSection();
@@ -47,8 +49,8 @@ private:
 	std::vector<int> onhit_register_delays{};
 	std::vector<scrState*> throwtech_register{};
 	std::vector<int> throwtech_register_delays{};
-	scrState* burst_action;
-	scrState* air_burst_action;
+	scrState* burst_action = nullptr;
+	scrState* air_burst_action = nullptr;
 
 
 
@@ -58,7 +60,7 @@ private:
 	int states_throwtech_random_pos = 0;
 
 
-	int frame_to_burst_onhit;
+	int frame_to_burst_onhit = 0;
 	int states_wakeup_frame_to_do_action = 0;
 	int states_gap_frame_to_do_action = 0;
 	int states_throwtech_frame_to_do_action = 0;

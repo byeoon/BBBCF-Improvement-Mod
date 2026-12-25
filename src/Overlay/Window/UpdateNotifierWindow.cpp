@@ -8,7 +8,7 @@
 void UpdateNotifierWindow::BeforeDraw()
 {
 	ImGui::SetNextWindowPosCenter(ImGuiCond_Once);
-	ImGui::SetNextWindowSizeConstraints(ImVec2(400, 100), ImVec2(500, 500));
+	ImGui::SetNextWindowSizeConstraints(ImVec2(ImGui::GetFontSize() * 28, 0), ImVec2(FLT_MAX, FLT_MAX));
 }
 
 void UpdateNotifierWindow::Draw()
@@ -18,7 +18,7 @@ void UpdateNotifierWindow::Draw()
 
 	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 7));
 
-	const ImVec2 buttonSize = ImVec2(120, 23);
+	const ImVec2 buttonSize = ImVec2(ImGui::GetFontSize() * 9, 0);
 	ImGui::AlignItemHorizontalCenter(buttonSize.x);
 	if (ImGui::ButtonUrl("Download", MOD_LINK_GITHUB, buttonSize))
 	{

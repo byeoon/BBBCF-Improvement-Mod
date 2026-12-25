@@ -68,6 +68,7 @@ public:
 	void ShowOpenPaletteFolderButton();
 	void OnMatchInit();
 protected:
+	void BeforeDraw() override;
 	void Draw() override;
 private:
 	bool HasNullPointer();

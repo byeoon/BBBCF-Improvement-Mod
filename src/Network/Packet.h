@@ -17,6 +17,9 @@ enum PacketType : uint16_t
 	PacketType_UploadReplayEnabled_Broadcast,
 	PacketType_UploadReplayEnabled_Check,
 	PacketType_UploadReplayEnabled_Response,
+
+	// Fork only. Kept away from the original ids, the original mod ignores unknown packet types.
+	PacketType_ForkGameMode = 0x4200,
 };
 
 // BBCF packets' first two fields must be the packet size

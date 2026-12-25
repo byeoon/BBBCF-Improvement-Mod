@@ -126,7 +126,7 @@ void PaletteManager::ApplyDefaultCustomPalette(CharIndex charIndex, CharPaletteH
 {
 	LOG(2, "ApplyDefaultCustomPalette\n");
 
-	if (charIndex > getCharactersCount())
+	if (charIndex >= getCharactersCount())
 		return;
 
 	const int curPalIndex = charPalHandle.GetOrigPalIndex();
@@ -148,6 +148,10 @@ void PaletteManager::ApplyDefaultCustomPalette(CharIndex charIndex, CharPaletteH
 	}
 	else if (strncmp(curPalName, "Random_Exclude_Default", IMPL_PALNAME_LENGTH) == 0)
 	{
+		// Nothing to pick from if only the default palette is present
+		if (m_customPalettes[charIndex].size() < 2)
+			return;
+
 		std::random_device rd;
 		std::mt19937 gen(rd());
 		std::uniform_int_distribution<int> dist(1, m_customPalettes[charIndex].size()-1); // uniform, unbiased
@@ -469,7 +473,7 @@ bool PaletteManager::PushImplFileIntoVector(CharIndex charIndex, IMPL_data_t & f
 {
 	LOG(7, "PushImplFileIntoVector <overload>\n");
 
-	if (charIndex > getCharactersCount())
+	if (charIndex >= getCharactersCount())
 	{
 		g_imGuiLogger->Log("[error] Custom palette couldn't be loaded: CharIndex out of bound.\n");
 		LOG(2, "ERROR, CharIndex out of bound\n");
@@ -485,6 +489,9 @@ bool PaletteManager::PushImplFileIntoVector(CharIndex charIndex, IMPL_data_t & f
 		LOG(2, "ERROR, A custom palette with name '%s' is already loaded.\n", filledPalData.palInfo.palName);
 		return false;
 	}
+
+	filledPalData.palInfo.creator[IMPL_CREATOR_LENGTH - 1] = '\0';
+	filledPalData.palInfo.desc[IMPL_DESC_LENGTH - 1] = '\0';
 
 	m_customPalettes[charIndex].push_back(filledPalData);
 
@@ -543,7 +550,7 @@ void PaletteManager::ReloadAllPalettes()
 
 int PaletteManager::GetOnlinePalsStartIndex(CharIndex charIndex)
 {
-	if (charIndex > getCharactersCount())
+	if (charIndex >= getCharactersCount())
 		return MAXINT32;
 
 	return m_onlinePalsStartIndex[charIndex];
@@ -572,7 +579,7 @@ int PaletteManager::FindCustomPalIndex(CharIndex charIndex, const char * palName
 {
 	LOG(2, "FindCustomPalIndex\n");
 
-	if (charIndex > getCharactersCount())
+	if (charIndex >= getCharactersCount())
 		return -2;
 
 	if (strncmp(palNameToFind, "", IMPL_PALNAME_LENGTH) == 0 ||
@@ -625,10 +632,10 @@ const char * PaletteManager::GetCurPalFileAddr(PaletteFile palFile, CharPaletteH
 
 const char * PaletteManager::GetCustomPalFile(CharIndex charIndex, int palIndex, PaletteFile palFile, CharPaletteHandle& palHandle)
 {
-	if (charIndex > getCharactersCount())
+	if (charIndex >= getCharactersCount())
 		charIndex = CharIndex_Ragna;
 
-	if (palIndex > m_customPalettes[charIndex].size())
+	if (palIndex >= m_customPalettes[charIndex].size())
 		palIndex = 0;
 
 	const char* ptr = 0;

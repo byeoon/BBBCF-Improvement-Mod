@@ -101,7 +101,6 @@ void ReplayRewindWindow::Draw()
         if (!g_interfaces.player1.IsCharDataNullPtr() && !g_interfaces.player2.IsCharDataNullPtr()) {
             ImGui::BeginGroup();
             {
-                ImGui::Text("");
                 if (*g_gameVals.pGameMode == GameMode_ReplayTheater) {
                     if (ImGui::Button("Rewind")) {
                         g_interfaces.pReplayRewindManager->rewind_to_nearest();
@@ -117,7 +116,7 @@ You can also change them during the replay itself to refine the rewind, say for 
 \t - Change the rewind interval to 1s or 3s\n\
 \t - Now as it reaches the desired position it will have recorded the previous checkpoints in smaller intervals, allowing you to wait less to reach the desired part / analyze the lead up to it.\n\
 \n\
-You can see the frames of all saved checkpoints and more advanced info on the \"Saved Checkpoints Advanced Info\" section above.");
+You can see the frames of all saved checkpoints and more advanced info in debug builds.");
                 }
             }
             ImGui::EndGroup();

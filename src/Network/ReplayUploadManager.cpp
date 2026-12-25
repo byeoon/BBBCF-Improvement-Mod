@@ -42,7 +42,11 @@ void ReplayUploadManager::RecvReplayUploadEnabledBroadcastPacket(Packet* packet)
 {
 	/*if either p1 or p2 don't want uploaded, disable it */
 	int allowUpload;
-	memcpy(&allowUpload, packet->data, packet->dataSize);
+	if (packet->dataSize != sizeof(allowUpload))
+	{
+		return;
+	}
+	memcpy(&allowUpload, packet->data, sizeof(allowUpload));
 	if (!allowUpload) {
 		g_modVals.uploadReplayDataVeto = true;
 	}

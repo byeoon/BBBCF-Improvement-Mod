@@ -29,6 +29,12 @@ void OnlinePaletteManager::RecvPaletteDataPacket(Packet* packet)
 {
 	LOG(2, "OnlinePaletteManager::RecvPaletteDataPacket\n");
 
+	if (packet->part >= IMPL_PALETTE_FILES_COUNT || packet->dataSize != IMPL_PALETTE_DATALEN)
+	{
+		LOG(2, "Invalid palette data packet received\n");
+		return;
+	}
+
 	uint16_t matchPlayerIndex = m_pRoomManager->GetPlayerMatchPlayerIndexByRoomMemberIndex(packet->roomMemberIndex);
 	CharPaletteHandle& charPalHandle = GetPlayerCharPaletteHandle(matchPlayerIndex);
     // for next release I should just make it so that ReplacePaletteFiles is not reacheable and leave the enable foreign palettes as a means to actuall stop palettes from loading, instead of a "fix" for ranked crash.
@@ -48,6 +54,12 @@ void OnlinePaletteManager::RecvPaletteDataPacket(Packet* packet)
 void OnlinePaletteManager::RecvPaletteInfoPacket(Packet* packet)
 {
 	LOG(2, "OnlinePaletteManager::RecvPaletteInfoPacket\n");
+
+	if (packet->dataSize != sizeof(IMPL_info_t))
+	{
+		LOG(2, "Invalid palette info packet received\n");
+		return;
+	}
 
 	uint16_t matchPlayerIndex = m_pRoomManager->GetPlayerMatchPlayerIndexByRoomMemberIndex(packet->roomMemberIndex);
 	CharPaletteHandle& charPalHandle = GetPlayerCharPaletteHandle(matchPlayerIndex);
@@ -128,13 +140,17 @@ void OnlinePaletteManager::ProcessSavedPaletteInfoPackets()
 {
 	LOG(2, "OnlinePaletteManager::ProcessSavedPaletteInfoPackets\n");
 
-	for (int i = 0; i < m_unprocessedPaletteInfos.size(); i++)
+	// Don't loop by index here: the queue shrinks on every pop, so half of it would be skipped
+	while (!m_unprocessedPaletteInfos.empty())
 	{
 		UnprocessedPaletteInfo& palInfo = m_unprocessedPaletteInfos.front();
 
 		CharPaletteHandle& charPalHandle = GetPlayerCharPaletteHandle(palInfo.matchPlayerIndex);
 
-		m_pPaletteManager->SetCurrentPalInfo(charPalHandle, palInfo.palInfo);
+		if (g_modVals.enableForeignPalettes)
+		{
+			m_pPaletteManager->SetCurrentPalInfo(charPalHandle, palInfo.palInfo);
+		}
 
 		m_unprocessedPaletteInfos.pop();
 	}
@@ -144,13 +160,16 @@ void OnlinePaletteManager::ProcessSavedPaletteDataPackets()
 {
 	LOG(2, "OnlinePaletteManager::ProcessSavedPaletteDataPackets\n");
 
-	for (int i = 0; i < m_unprocessedPaletteFiles.size(); i++)
+	while (!m_unprocessedPaletteFiles.empty())
 	{
 		UnprocessedPaletteFile& palfile = m_unprocessedPaletteFiles.front();
 
 		CharPaletteHandle& charPalHandle = GetPlayerCharPaletteHandle(palfile.matchPlayerIndex);
 
-		m_pPaletteManager->ReplacePaletteFile(palfile.palData, palfile.palFile, charPalHandle);
+		if (g_modVals.enableForeignPalettes)
+		{
+			m_pPaletteManager->ReplacePaletteFile(palfile.palData, palfile.palFile, charPalHandle);
+		}
 
 		m_unprocessedPaletteFiles.pop();
 	}

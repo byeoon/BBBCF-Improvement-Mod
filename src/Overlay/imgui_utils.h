@@ -23,4 +23,13 @@ namespace ImGui
 	IMGUI_API bool ColorButtonOn32Bit(const char* desc_id, int idx, unsigned char val[4], ImGuiColorEditFlags flags = 0, ImVec2 size = ImVec2(0, 0));
 	IMGUI_API bool ColorPicker4On32Bit(const char* label, unsigned char col[4], ImGuiColorEditFlags flags = 0, const float* ref_col = NULL);
 	IMGUI_API void ShowHelpMarker(const char* desc);
+
+	// Colors and spacing of the whole overlay. scale: 1.0f = medium menu size
+	IMGUI_API void ApplyModStyle(float scale);
+	// ImGui 1.53 has no tab bar yet, these are buttons that look like tabs. Returns true when clicked
+	IMGUI_API bool TabButton(const char* label, bool selected, const ImVec2& size);
+	// Wrapped, muted text that explains why something can't be used at the moment
+	IMGUI_API void UnavailableText(const char* reason);
+	// Buttons can't be disabled in 1.53, this draws one that is greyed out and can't be clicked
+	IMGUI_API void DisabledButton(const char* label, const ImVec2& size = ImVec2(0, 0));
 }

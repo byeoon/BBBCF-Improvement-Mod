@@ -46,7 +46,7 @@ WindowContainer::WindowContainer()
 		new RoomWindow("Online###Room", true, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse));
 
 	AddWindow(WindowType_Scr,
-		new ScrWindow("States", true, *this));
+		new ScrWindow("States and playback###States", true, *this));
 
 	AddWindow(WindowType_InputBufferP1,
 		new InputBufferWindow("Input Buffer P1", true, 1));
@@ -61,7 +61,8 @@ WindowContainer::WindowContainer()
 		new ComboDataWindow("Combo Data", true, ImGuiWindowFlags_AlwaysAutoResize));
 
 	AddWindow(WindowType_ReplayDBPopup,
-		new ReplayDBPopupWindow("Replay DB Popup", true, *this, ImGuiWindowFlags_NoTitleBar));
+		new ReplayDBPopupWindow("Automatic replay uploads", true, *this,
+			ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse));
 
 	AddWindow(WindowType_FrameHistory,
 		new FrameHistoryWindow("Frame History", true));
@@ -70,7 +71,7 @@ WindowContainer::WindowContainer()
 		new FrameAdvantageWindow("Frame Advantage", true, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse));
 	
 	AddWindow(WindowType_ReplayRewind,
-		new ReplayRewindWindow("Replay Rewind", true, *this, ImGuiWindowFlags_NoTitleBar));
+		new ReplayRewindWindow("Replay Rewind", true, *this, ImGuiWindowFlags_AlwaysAutoResize));
 }
 
 

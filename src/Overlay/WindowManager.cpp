@@ -10,13 +10,14 @@
 #include "Core/logger.h"
 #include "Core/Settings.h"
 #include "Core/utils.h"
+#include "Game/gamestates.h"
+#include "Overlay/imgui_utils.h"
+#include "Overlay/Window/HitboxOverlay.h"
 #include "Web/update_check.h"
 
 #include <imgui.h>
 #include <imgui_impl_dx9.h>
 #include <ctime>
-
-#define DEFAULT_ALPHA 0.87f
 
 int keyToggleMainWindow;
 int keyToggleRoomWindow;
@@ -66,36 +67,38 @@ bool WindowManager::Initialize(void *hwnd, IDirect3DDevice9 *device)
 
 	m_windowContainer = new WindowContainer();
 
-	ImGui::StyleColorsDark();
-	ImGuiStyle& style = ImGui::GetStyle();
-	style.WindowBorderSize = 1;
-	style.FrameBorderSize = 1;
-	style.ScrollbarSize = 14;
-	style.Alpha = DEFAULT_ALPHA;
-
 	// Add default font
 
-	float unicodeFontSize = 18;
+	float unicodeFontSize = 20;
+	float styleScale = 1.0f;
 
 	if (Settings::settingsIni.menusize == 1)
 	{
-		ImFont* font = ImGui::GetIO().Fonts->AddFontFromMemoryCompressedBase85TTF(TinyFont_compressed_data_base85, 10);
+		ImGui::GetIO().Fonts->AddFontFromMemoryCompressedBase85TTF(TinyFont_compressed_data_base85, 10);
 		unicodeFontSize = 14;
-	}
-	else if (Settings::settingsIni.menusize == 3)
-	{
-		ImGui::GetIO().Fonts->AddFontFromMemoryCompressedTTF(DroidSans_compressed_data, DroidSans_compressed_size, 20);
-		unicodeFontSize = 25;
-	}
-	else if (Settings::settingsIni.menusize == 4)
-	{
-		ImGui::GetIO().Fonts->AddFontFromMemoryCompressedTTF(DroidSans_compressed_data, DroidSans_compressed_size, 30);
-		unicodeFontSize = 35;
+		styleScale = 0.75f;
 	}
 	else
 	{
-		ImGui::GetIO().Fonts->AddFontDefault();
+		float fontSize = 16;
+
+		if (Settings::settingsIni.menusize == 3)
+		{
+			fontSize = 20;
+			unicodeFontSize = 25;
+			styleScale = 1.25f;
+		}
+		else if (Settings::settingsIni.menusize == 4)
+		{
+			fontSize = 30;
+			unicodeFontSize = 35;
+			styleScale = 1.8f;
+		}
+
+		ImGui::GetIO().Fonts->AddFontFromMemoryCompressedTTF(DroidSans_compressed_data, DroidSans_compressed_size, fontSize);
 	}
+
+	ImGui::ApplyModStyle(styleScale);
 
 	// Add Unicode font
 
@@ -228,7 +231,10 @@ void WindowManager::Render()
 
 	ImGui::GetIO().MouseDrawCursor = false;
 	for (auto p : m_windowContainer->GetWindows()) {
-		if (p.first == WindowType_HitboxOverlay) continue; // ignore windows that don't need a mouse
+		// ignore windows that don't need a mouse, they stay on screen while playing
+		if (p.first == WindowType_HitboxOverlay ||
+			p.first == WindowType_FrameHistory ||
+			p.first == WindowType_FrameAdvantage) continue;
 		if (p.second->IsOpen()) {
 			ImGui::GetIO().MouseDrawCursor = true;
 			break;
@@ -272,6 +278,23 @@ void WindowManager::HandleButtons()
 	if (ImGui::IsKeyPressed(keyToggleHud) && g_gameVals.pIsHUDHidden)
 	{
 		*g_gameVals.pIsHUDHidden ^= 1;
+	}
+
+	// Freeze and step frames. Handled here so that they work with the main window closed as well
+	HitboxOverlay* hitboxOverlay = m_windowContainer->GetWindow<HitboxOverlay>(WindowType_HitboxOverlay);
+
+	if (hitboxOverlay->IsOpen() && isHitboxOverlayEnabledInCurrentState() &&
+		!ImGui::GetIO().WantTextInput) // don't freeze the game while typing a palette name
+	{
+		if (ImGui::IsKeyPressed(g_modVals.freeze_frame_keycode, false))
+		{
+			g_gameVals.isFrameFrozen ^= 1;
+		}
+
+		if (g_gameVals.isFrameFrozen && g_gameVals.pFrameCount && ImGui::IsKeyPressed(g_modVals.step_frames_keycode))
+		{
+			g_gameVals.framesToReach = *g_gameVals.pFrameCount + hitboxOverlay->framesToStep;
+		}
 	}
 }
 

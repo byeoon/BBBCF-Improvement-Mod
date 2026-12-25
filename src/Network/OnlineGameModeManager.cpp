@@ -18,14 +18,30 @@ void OnlineGameModeManager::SendGameModePacket()
 	uint16_t thisPlayerMatchPlayerIndex = m_pRoomManager->GetThisPlayerMatchPlayerIndex();
 	CustomGameMode selectedGameMode = m_pGameModeManager->GetActiveGameMode();
 
-	Packet packet = Packet(&selectedGameMode, sizeof(CustomGameMode), PacketType_GameMode, thisPlayerMatchPlayerIndex);
+	const bool isForkOnlyMode = selectedGameMode >= CUSTOM_GAME_MODE_FIRST_FORK_ONLY;
 
+	// The original mod doesn't validate the received id and would read out of bounds on a mode it doesn't have.
+	// Tell everyone "Normal" first, then send the real choice in a packet that only this fork understands.
+	CustomGameMode commonGameMode = isForkOnlyMode ? CustomGameMode_None : selectedGameMode;
+	Packet packet = Packet(&commonGameMode, sizeof(CustomGameMode), PacketType_GameMode, thisPlayerMatchPlayerIndex);
 	m_pRoomManager->SendPacketToSameMatchIMPlayers(&packet);
+
+	if (isForkOnlyMode)
+	{
+		Packet forkPacket = Packet(&selectedGameMode, sizeof(CustomGameMode), PacketType_ForkGameMode, thisPlayerMatchPlayerIndex);
+		m_pRoomManager->SendPacketToSameMatchIMPlayers(&forkPacket);
+	}
 }
 
 void OnlineGameModeManager::RecvGameModePacket(Packet* packet)
 {
 	LOG(2, "OnlineGameModeManager::RecvGameModePacket\n");
+
+	if (packet->dataSize < 1 || packet->data[0] >= CustomGameMode_COUNT)
+	{
+		LOG(2, "Unknown game mode received\n");
+		return;
+	}
 
 	uint16_t matchPlayerIndex = m_pRoomManager->GetPlayerMatchPlayerIndexByRoomMemberIndex(packet->roomMemberIndex);
 	CustomGameMode selectedGameMode = (CustomGameMode)packet->data[0];

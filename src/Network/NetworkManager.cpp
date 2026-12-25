@@ -51,6 +51,13 @@ void NetworkManager::RecvPacket(Packet* packet)
 		return;
 	}
 
+	// These come from other players, never trust them
+	if (packet->dataSize > MAX_DATA_SIZE)
+	{
+		LOG(2, "[error] Packet with invalid data size received: %u\n", packet->dataSize);
+		return;
+	}
+
 	switch (packet->packetType)
 	{
 	case PacketType_IMID_Announce:
@@ -76,6 +83,7 @@ void NetworkManager::RecvPacket(Packet* packet)
 		break;
 
 	case PacketType_GameMode:
+	case PacketType_ForkGameMode:
 		if (g_interfaces.pRoomManager->IsPacketFromSameMatchNonSpectator(packet) &&
 			*g_gameVals.pGameState == GameState_CharacterSelectionScreen)
 		{
@@ -87,8 +95,12 @@ void NetworkManager::RecvPacket(Packet* packet)
 		//this packet will signal if either p1 or p2 in the match does not want to have the replay uploaded. Spectators won't send these broadcasts.
 		LOG(2, "RECEIVED PACKET PacketType_UploadReplayEnabled_Broadcast\n");
 		int allowUpload;
-		memcpy(&allowUpload, packet->data, packet->dataSize);
-		g_imGuiLogger->Log("Received PacketType_UploadReplayEnabled_Broadcast. \n\tdata: '%d'\n\t steamid: '%d'\n",
+		if (packet->dataSize != sizeof(allowUpload))
+		{
+			break;
+		}
+		memcpy(&allowUpload, packet->data, sizeof(allowUpload));
+		g_imGuiLogger->Log("Received PacketType_UploadReplayEnabled_Broadcast. \n\tdata: '%d'\n\t steamid: '%llu'\n",
 			allowUpload,
 			packet->steamID
 			);

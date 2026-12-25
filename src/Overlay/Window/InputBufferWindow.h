@@ -28,4 +28,5 @@ public:
 protected:
 	void Draw() override;
 	int player_number;
+	CharData* mapped_player = nullptr; // the maps point into this object
 };

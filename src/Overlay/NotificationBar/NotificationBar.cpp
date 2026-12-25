@@ -45,10 +45,14 @@ void NotificationBar::AddNotification(const char* text, ...)
 	va_list args;
 	va_start(args, text);
 
+	va_list args_copy;
+	va_copy(args_copy, args);
+
 	const int size = std::vsnprintf(nullptr, 0, text, args) + 1;
 	std::string msg(size, ' ');
 
-	vsprintf(&msg[0], text, args);
+	std::vsnprintf(&msg[0], size, text, args_copy);
+	va_end(args_copy);
 	va_end(args);
 
 	m_notifications.push(msg);
@@ -62,7 +66,7 @@ void NotificationBar::ClearNotifications()
 
 void NotificationBar::CalculateTextStartingOffset(const std::string& text)
 {
-	ImGui::TextColored(ImVec4(0, 0, 0, 0), text.c_str());
+	ImGui::TextColored(ImVec4(0, 0, 0, 0), "%s", text.c_str());
 	m_textWidth = ImGui::GetItemRectSize().x;
 	m_textOffset = m_screenWidth;
 }

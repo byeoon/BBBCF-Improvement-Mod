@@ -401,7 +401,7 @@ void HitboxOverlay::DrawRectThicknessSlider()
 
 void HitboxOverlay::DrawRectFillTransparencySlider()
 {
-	ImGui::SliderFloat("Fill transparency", &m_rectFillTransparency, 0.0f, 1.0f, "%.2f");
+	ImGui::SliderFloat("Fill opacity", &m_rectFillTransparency, 0.0f, 1.0f, "%.2f");
 }
 
 void HitboxOverlay::RenderLine(const ImVec2& from, const ImVec2& to, uint32_t color, float thickness)

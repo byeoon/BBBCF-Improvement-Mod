@@ -73,10 +73,13 @@ void InputBufferWindow::Draw()
 	else {
 		player = g_interfaces.player2.GetData();
 	}
-	if (InputBufferWindow::input_buffer_map_left.empty() ||
+	// The character data moves when a new match is loaded, the old pointers must not be used anymore
+	if (mapped_player != player ||
+		InputBufferWindow::input_buffer_map_left.empty() ||
 		InputBufferWindow::input_buffer_map_right.empty()) {
 
 		initialize_buffer_maps(player);
+		mapped_player = player;
 	}
 	draw_active_buffers(player);
 	if (ImGui::Button(" + ")) {
